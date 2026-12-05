@@ -38,6 +38,8 @@ message DecodeRequest {
 
   NoiseParams noise = 6;
   map<string, string> metadata = 7;
+  // Optional analog GKP syndrome (per data mode), added for analog decoding.
+  GkpAnalog gkp_analog = 8;
 }
 
 message Correction {
@@ -51,4 +53,13 @@ message Correction {
 message DecodeResponse {
   Correction correction = 1;
   map<string, string> diagnostics = 2;
+}
+
+// Analog GKP syndrome: residual shifts after rounding to the GKP lattice,
+// r in [-sqrt(pi)/2, sqrt(pi)/2], one per data mode and quadrature, plus the
+// shift-noise standard deviation assumed by the decoder's prior.
+message GkpAnalog {
+  repeated double residual_q = 1;
+  repeated double residual_p = 2;
+  double sigma = 3;
 }
