@@ -504,7 +504,9 @@ GkpTrialSample sampleGkp(const SurfaceCode& code,
 
     std::mt19937_64 rng(seed);
     const double sigma_eff = std::max(0.0, sigma);
-    std::normal_distribution<double> gauss(0.0, sigma_eff);
+    // Unit normal scaled by sigma_eff: same samples for sigma > 0, and valid at
+    // sigma == 0 (normal_distribution requires stddev > 0 under _GLIBCXX_ASSERTIONS).
+    std::normal_distribution<double> unit_gauss(0.0, 1.0);
     std::bernoulli_distribution gate_flip(std::clamp(noise_cfg.gate_error, 0.0, 1.0));
     std::bernoulli_distribution idle_flip(std::clamp(noise_cfg.idle_error, 0.0, 1.0));
 
@@ -512,8 +514,8 @@ GkpTrialSample sampleGkp(const SurfaceCode& code,
     std::bernoulli_distribution random_bit(0.5);
 
     for (int q = 0; q < n; ++q) {
-        const double dq = gauss(rng);
-        const double dp = gauss(rng);
+        const double dq = sigma_eff * unit_gauss(rng);
+        const double dp = sigma_eff * unit_gauss(rng);
         const PauliError e = digitizer.digitize(dq, dp);
         int ex = e.x_flip ? 1 : 0;
         int ez = e.z_flip ? 1 : 0;

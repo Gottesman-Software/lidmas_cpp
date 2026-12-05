@@ -69,7 +69,9 @@ PauliSample PauliChannel::sampleDepolarizing(int n, double p, std::mt19937& rng)
 
 PauliSample PauliChannel::sampleHybridGKP(int n, double sigma, std::mt19937& rng) {
     const double sigma_eff = std::max(0.0, std::abs(sigma));
-    std::normal_distribution<double> gauss(0.0, sigma_eff);
+    // Unit normal scaled by sigma_eff: same samples for sigma > 0, and valid at
+    // sigma == 0 (normal_distribution requires stddev > 0 under _GLIBCXX_ASSERTIONS).
+    std::normal_distribution<double> unit_gauss(0.0, 1.0);
     GKPDigitizer digitizer;
 
     PauliSample out;
@@ -78,8 +80,8 @@ PauliSample PauliChannel::sampleHybridGKP(int n, double sigma, std::mt19937& rng
     out.paulis.assign(n, Pauli::I);
 
     for (int i = 0; i < n; ++i) {
-        const double dq = gauss(rng);
-        const double dp = gauss(rng);
+        const double dq = sigma_eff * unit_gauss(rng);
+        const double dp = sigma_eff * unit_gauss(rng);
         const PauliError e = digitizer.digitize(dq, dp);
 
         out.eX[i] = e.x_flip ? 1 : 0;

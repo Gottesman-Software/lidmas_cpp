@@ -217,3 +217,56 @@ if(NOT OpenMP_CXX_FOUND AND APPLE)
         message(WARNING "Homebrew libomp not found. Running single-threaded.")
     endif()
 endif()
+
+# ---------------------------------------------------------------------------
+# Optional: lidmas_gkp, surface-GKP engine with exact sparse-blossom MWPM.
+# Enable with -DLIDMAS_WITH_PYMATCHING=ON (fetches Stim and PyMatching).
+# ---------------------------------------------------------------------------
+option(LIDMAS_WITH_PYMATCHING "Build lidmas_gkp with PyMatching sparse blossom" OFF)
+if(LIDMAS_WITH_PYMATCHING)
+    include(FetchContent)
+    FetchContent_Declare(stim
+        GIT_REPOSITORY https://github.com/quantumlib/Stim.git
+        GIT_TAG 1320ad7eac7de34d2e9c70daa44fbc6d84174450)  # pinned by PyMatching v2.2.2
+    FetchContent_Declare(pymatching_src
+        GIT_REPOSITORY https://github.com/oscarhiggott/PyMatching.git
+        GIT_TAG v2.2.2
+        SOURCE_SUBDIR do-not-add-subdirectory)
+    FetchContent_MakeAvailable(stim pymatching_src)
+    target_compile_options(libstim PRIVATE -fno-strict-aliasing -fPIC)
+
+    set(PM_SRC ${pymatching_src_SOURCE_DIR}/src/pymatching)
+    add_library(lidmas_pymatching STATIC
+        ${PM_SRC}/sparse_blossom/driver/io.cc
+        ${PM_SRC}/sparse_blossom/driver/mwpm_decoding.cc
+        ${PM_SRC}/sparse_blossom/driver/user_graph.cc
+        ${PM_SRC}/sparse_blossom/flooder/graph.cc
+        ${PM_SRC}/sparse_blossom/flooder/detector_node.cc
+        ${PM_SRC}/sparse_blossom/flooder/graph_fill_region.cc
+        ${PM_SRC}/sparse_blossom/flooder/match.cc
+        ${PM_SRC}/sparse_blossom/flooder/graph_flooder.cc
+        ${PM_SRC}/sparse_blossom/flooder_matcher_interop/compressed_edge.cc
+        ${PM_SRC}/sparse_blossom/flooder_matcher_interop/region_edge.cc
+        ${PM_SRC}/sparse_blossom/flooder_matcher_interop/mwpm_event.cc
+        ${PM_SRC}/sparse_blossom/matcher/alternating_tree.cc
+        ${PM_SRC}/sparse_blossom/matcher/mwpm.cc
+        ${PM_SRC}/sparse_blossom/tracker/flood_check_event.cc
+        ${PM_SRC}/sparse_blossom/search/search_graph.cc
+        ${PM_SRC}/sparse_blossom/search/search_detector_node.cc
+        ${PM_SRC}/sparse_blossom/search/search_flooder.cc
+        ${PM_SRC}/rand/rand_gen.cc)
+    target_include_directories(lidmas_pymatching PUBLIC ${pymatching_src_SOURCE_DIR}/src)
+    target_link_libraries(lidmas_pymatching PUBLIC libstim)
+
+    add_executable(lidmas_gkp src/gkp_engine/lidmas_gkp.cpp)
+    target_link_libraries(lidmas_gkp PRIVATE lidmas_pymatching)
+    if(OpenMP_CXX_FOUND)
+        target_link_libraries(lidmas_gkp PRIVATE OpenMP::OpenMP_CXX)
+        target_compile_definitions(lidmas_gkp PRIVATE LIDMAS_OPENMP_ENABLED)
+    elseif(APPLE AND EXISTS "/opt/homebrew/opt/libomp/lib/libomp.dylib")
+        target_compile_options(lidmas_gkp PRIVATE -Xpreprocessor -fopenmp)
+        target_include_directories(lidmas_gkp PRIVATE /opt/homebrew/opt/libomp/include)
+        target_link_libraries(lidmas_gkp PRIVATE /opt/homebrew/opt/libomp/lib/libomp.dylib)
+        target_compile_definitions(lidmas_gkp PRIVATE LIDMAS_OPENMP_ENABLED)
+    endif()
+endif()
