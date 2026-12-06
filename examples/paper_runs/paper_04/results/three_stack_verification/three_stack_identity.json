@@ -1,0 +1,54 @@
+{
+  "library_versions": {
+    "qiskit": "2.6.3",
+    "cirq-core": "1.7.0",
+    "pennylane": "0.45.1",
+    "stim": "1.16.0",
+    "numpy": "2.5.5"
+  },
+  "git_commit": "fd2623f1f1b4c24b633b1c818394ad19bfc50298",
+  "shots": 2000,
+  "reference": {
+    "lines": 2000,
+    "truth_lines": 2000
+  },
+  "results": {
+    "pennylane": {
+      "lines": 2000,
+      "source_backend": [
+        "pennylane_surface_rounds"
+      ],
+      "identical_events": 2000,
+      "identical_truth": 2000,
+      "first_mismatches": {
+        "events": [],
+        "truth": []
+      }
+    },
+    "qiskit": {
+      "lines": 2000,
+      "source_backend": [
+        "qiskit_surface_rounds"
+      ],
+      "identical_events": 2000,
+      "identical_truth": 2000,
+      "first_mismatches": {
+        "events": [],
+        "truth": []
+      }
+    },
+    "cirq": {
+      "lines": 2000,
+      "source_backend": [
+        "cirq_surface_rounds"
+      ],
+      "identical_events": 2000,
+      "identical_truth": 2000,
+      "first_mismatches": {
+        "events": [],
+        "truth": []
+      }
+    }
+  },
+  "all_identical": true
+}
