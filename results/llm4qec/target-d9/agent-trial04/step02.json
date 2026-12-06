@@ -1,0 +1,51 @@
+{
+  "tool": "lidmas_gkp",
+  "decoder": "hard",
+  "shots": 20000,
+  "seed": 5002,
+  "threads": 20,
+  "block_size": 1024,
+  "matching": "PyMatching sparse blossom (C++)",
+  "wall_seconds": 0.00896475,
+  "model": "code-capacity surface-GKP, iid Gaussian shifts, ideal GKP syndrome",
+  "conventions": "vacuum variance 1/2; s_dB=-10log10(Delta^2); sigma^2=Delta^2/2",
+  "campaign": {
+    "ir_version": "0.2",
+    "name": "step02",
+    "program": {
+      "code": "planar_surface",
+      "distances": [
+        9
+      ],
+      "noise_model": "code_capacity",
+      "sectors": [
+        "X",
+        "Z"
+      ]
+    },
+    "physics": {
+      "parameterization": "sigma",
+      "values": [
+        0.375
+      ],
+      "conventions": "vac1/2;sdb=-10log10(D2);s2=D2/2"
+    },
+    "decoder": {
+      "name": "mwpm",
+      "mode": "hard",
+      "prior": "matched"
+    },
+    "execution": {
+      "engine": "cpp",
+      "shots": 20000,
+      "seed": 5002,
+      "threads": 20,
+      "tier": "T0"
+    },
+    "record": {
+      "out_dir": "results/llm4qec/target-d9/agent-trial04"
+    }
+  },
+  "campaign_hash": "fa18de060a4a7d07fb2d467c45b14a338ee36eb9bd2331827c44883f8764e1fb",
+  "ir_version": "0.2"
+}

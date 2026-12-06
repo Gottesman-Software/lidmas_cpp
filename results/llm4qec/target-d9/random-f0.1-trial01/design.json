@@ -1,0 +1,61 @@
+{
+  "tool": "lidmas_gkp",
+  "decoder": "hard",
+  "shots": 3145,
+  "seed": 6000,
+  "threads": 20,
+  "block_size": 1024,
+  "matching": "PyMatching sparse blossom (C++)",
+  "wall_seconds": 0.0849022,
+  "model": "code-capacity surface-GKP, iid Gaussian shifts, ideal GKP syndrome",
+  "conventions": "vacuum variance 1/2; s_dB=-10log10(Delta^2); sigma^2=Delta^2/2",
+  "campaign": {
+    "ir_version": "0.2",
+    "name": "design",
+    "program": {
+      "code": "planar_surface",
+      "distances": [
+        9
+      ],
+      "noise_model": "code_capacity",
+      "sectors": [
+        "X",
+        "Z"
+      ]
+    },
+    "physics": {
+      "parameterization": "sigma",
+      "values": [
+        0.3358,
+        0.3382,
+        0.3579,
+        0.4392,
+        0.4623,
+        0.4698,
+        0.4711,
+        0.4719,
+        0.4885,
+        0.5086,
+        0.5216
+      ],
+      "conventions": "vac1/2;sdb=-10log10(D2);s2=D2/2"
+    },
+    "decoder": {
+      "name": "mwpm",
+      "mode": "hard",
+      "prior": "matched"
+    },
+    "execution": {
+      "engine": "cpp",
+      "shots": 3145,
+      "seed": 6000,
+      "threads": 20,
+      "tier": "T0"
+    },
+    "record": {
+      "out_dir": "results/llm4qec/target-d9/random-f0.1-trial01"
+    }
+  },
+  "campaign_hash": "540049672a054f65b5aa59d78e248e60661f7c979dc9993a231d1adf5680aa3e",
+  "ir_version": "0.2"
+}

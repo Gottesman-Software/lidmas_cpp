@@ -1,0 +1,2 @@
+d,sigma,db,decoder,shots,seed,fail_x,fail_z,ler_x,ler_x_lo,ler_x_hi,ler_z,ler_mean,seconds
+9,0.375,5.509074689,hard,20000,5002,2,2,0.0001,2.742403527e-05,0.0003645736136,0.0001,0.0001,0.008753291

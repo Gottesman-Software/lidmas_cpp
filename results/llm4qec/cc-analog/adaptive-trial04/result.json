@@ -1,0 +1,22 @@
+{
+  "task": "cc-analog",
+  "trial": 4,
+  "method": "adaptive",
+  "sigma_ref": 0.6,
+  "answer": null,
+  "answer_unc": null,
+  "answer_error": null,
+  "estimate": 0.6019672981798513,
+  "estimate_error": 0.00197,
+  "budget_used": 1.0,
+  "steps": 2,
+  "accepted": 2,
+  "rejected": 0,
+  "parse_errors": 0,
+  "llm_seconds": 0.0,
+  "sim_seconds": 8.7,
+  "campaign_hashes": [
+    "6a06c73ee2cd7f651f69d0bf3ec7f5db496b7ec252c723d0858da85614c491cf",
+    "7daa33d6b06d20c3a073b572c8abfa41acaff6f178c82ef5c46c39724663f933"
+  ]
+}

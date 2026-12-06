@@ -1,0 +1,19 @@
+{
+  "task": "target-d9",
+  "trial": 1,
+  "method": "grid",
+  "sigma_ref": 0.3865,
+  "answer": null,
+  "answer_unc": null,
+  "answer_error": null,
+  "estimate": 0.39055711021489053,
+  "estimate_error": 0.00406,
+  "budget_used": 1.0,
+  "steps": 1,
+  "accepted": 1,
+  "rejected": 0,
+  "parse_errors": 0,
+  "llm_seconds": 0.0,
+  "sim_seconds": 0.2,
+  "campaign_hash": "fdc3ae0f7787a5858a9b45edf732e35adbb0f757467f2a56adf9a9421a7d2266"
+}
