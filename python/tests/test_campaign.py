@@ -47,3 +47,55 @@ def test_hash_is_order_independent_and_content_sensitive():
     c3 = copy.deepcopy(c)
     c3["execution"]["seed"] += 1
     assert canonical_hash(c) != canonical_hash(c3)
+
+
+PHENOM = EXAMPLE.parent / "phenomenological_squeezing_loss.json"
+
+
+def phenom():
+    return json.loads(PHENOM.read_text())
+
+
+def test_v02_phenomenological_grid_compiles():
+    c = phenom()
+    rep = validate(c)
+    assert rep.ok, rep.errors
+    plan = compile_plan(c)
+    assert plan["noise_model"] == "phenomenological"
+    assert len(plan["points"]) == 2 * 2 * 2
+    pt = plan["points"][1]  # d=5, 10 dB, eta=0.99
+    s_sq, s_l = to_sigma("squeezing_db", 10.0), to_sigma("loss", 0.99)
+    assert abs(pt["sigma"] - (s_sq ** 2 + s_l ** 2) ** 0.5) < 1e-12
+    assert abs(pt["sigma_meas"] - s_sq) < 1e-12
+    assert "--noise" in plan["command"] and "--sigma-meas" in plan["command"]
+
+
+def test_v02_code_capacity_grid_runs_on_cpp():
+    c = phenom()
+    c["program"]["noise_model"] = "code_capacity"
+    c["execution"]["engine"] = "cpp"
+    assert validate(c).ok
+    assert "--noise" not in compile_plan(c)["command"]
+
+
+@pytest.mark.parametrize("mutate,needle", [
+    (lambda c: c["execution"].update(engine="cpp"), "reference engine only"),
+    (lambda c: c["decoder"].update(mode="analog"), "hard decoding only"),
+    (lambda c: c.update(ir_version="0.1"), "requires ir_version 0.2"),
+    (lambda c: c["physics"]["grid"].update(eta=[1.0, 1.2]), "grid.eta[1]"),
+    (lambda c: c["physics"]["grid"].pop("squeezing_db"), "grid.squeezing_db"),
+    (lambda c: c["program"].update(rounds=0), "program.rounds"),
+    (lambda c: c["physics"].update(values=[0.3]), "uses 'grid'"),
+])
+def test_v02_invalid_campaigns(mutate, needle):
+    c = phenom()
+    mutate(c)
+    rep = validate(c)
+    assert not rep.ok
+    assert any(needle in e for e in rep.errors), rep.errors
+
+
+def test_rounds_rejected_for_code_capacity():
+    c = base()
+    c["program"]["rounds"] = 3
+    assert any("program.rounds" in e for e in validate(c).errors)

@@ -99,3 +99,43 @@ def test_analog_beats_hard_below_threshold():
     rx_h, rz_h = run_point(5, 0.45, 3000, "hard", seed=11)
     rx_a, rz_a = run_point(5, 0.45, 3000, "analog", seed=11)
     assert rx_a.failures + rz_a.failures < rx_h.failures + rz_h.failures
+
+
+def test_phenomenological_corrects_every_single_fault():
+    import pymatching
+    from lidmas.gkp_reference import PlanarSurfaceCode as Code
+
+    d = 3
+    code = Code(d)
+    layers = d + 1
+    for h, logical in ((code.hz, code.z_logical), (code.hx, code.x_logical)):
+        m, n = h.shape
+        mt = pymatching.Matching.from_check_matrix(
+            h, error_probabilities=0.01, repetitions=layers, measurement_error_probabilities=0.01)
+        for layer in range(layers):
+            for q in range(n):
+                flips = np.zeros((layers, n), np.uint8)
+                flips[layer, q] = 1
+                cum = np.bitwise_xor.accumulate(flips, axis=0)
+                s = (cum @ h.T) % 2
+                det = s.copy()
+                det[1:] ^= s[:-1]
+                pred = mt.decode(det.reshape(-1))
+                assert ((cum[-1] ^ pred) @ logical) % 2 == 0
+        for r in range(d):
+            for k in range(m):
+                s = np.zeros((layers, m), np.uint8)
+                s[r, k] = 1
+                det = s.copy()
+                det[1:] ^= s[:-1]
+                assert not mt.decode(det.reshape(-1)).any()
+
+
+def test_phenomenological_noiseless_and_monotone():
+    from lidmas.gkp_reference import run_point_phenomenological
+
+    rx, rz = run_point_phenomenological(5, 0.0, 0.0, 500, seed=1)
+    assert rx.failures == 0 and rz.failures == 0
+    lo = run_point_phenomenological(5, 0.01, 0.01, 4000, seed=2)
+    hi = run_point_phenomenological(5, 0.05, 0.05, 4000, seed=2)
+    assert lo[0].failures + lo[1].failures < hi[0].failures + hi[1].failures

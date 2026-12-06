@@ -1,0 +1,342 @@
+{
+  "fits": {
+    "budget-cc-hard": {
+      "logC": -0.8226144149577417,
+      "logp_star": -1.0541769791061897,
+      "gamma": 1.1260902997457787,
+      "delta": -0.3943286972938043,
+      "se": [
+        0.032889622563917115,
+        0.006425081960896266,
+        0.015654537453954096,
+        0.06376448104582073
+      ],
+      "chi2": 11.739998275793589,
+      "dof": 15,
+      "points": 19,
+      "sigma_min": 0.33,
+      "sigma_max": 0.45,
+      "d_max": 13,
+      "p_star": 0.08827201103264608,
+      "sigma_star": 0.5199085122836622,
+      "alt": {
+        "logC": -0.628508565783617,
+        "logp_star": -1.0138789176550937,
+        "gamma": 1.0343646464279388,
+        "delta": 0.0,
+        "se": [
+          0.028454904756942907,
+          0.0045399006343059,
+          0.00884880330814507
+        ],
+        "chi2": 49.983631087401065,
+        "dof": 16,
+        "points": 19,
+        "sigma_min": 0.33,
+        "sigma_max": 0.45,
+        "d_max": 13,
+        "p_star": 0.09685478520897652,
+        "sigma_star": 0.5337772588812457
+      },
+      "campaign_hash": "800342652238e61d0445ffd3a45656e61395917077e668a598ddfe0605f2ba5d"
+    },
+    "budget-cc-analog": {
+      "logC": -0.8164395799649631,
+      "logp_star": -0.9126929854501049,
+      "gamma": 1.7680003418460384,
+      "delta": -0.6168763989345536,
+      "se": [
+        0.05311751776204901,
+        0.006502735085840975,
+        0.042325833735232674,
+        0.17672281480145416
+      ],
+      "chi2": 14.7263893996927,
+      "dof": 12,
+      "points": 16,
+      "sigma_min": 0.42,
+      "sigma_max": 0.51,
+      "d_max": 13,
+      "p_star": 0.1222663688853759,
+      "sigma_star": 0.5734924784127193,
+      "alt": {
+        "logC": -0.6345797448666611,
+        "logp_star": -0.8892947277764257,
+        "gamma": 1.6284640574143092,
+        "delta": 0.0,
+        "se": [
+          0.0312073035060655,
+          0.0030764228897153705,
+          0.018974373167366446
+        ],
+        "chi2": 29.679313222103186,
+        "dof": 13,
+        "points": 16,
+        "sigma_min": 0.42,
+        "sigma_max": 0.51,
+        "d_max": 13,
+        "p_star": 0.12903433032748657,
+        "sigma_star": 0.5838506525718463
+      },
+      "campaign_hash": "73db8e9bdb86b3f6ec728231a0906b2ad81f27c3647da3c644a51313afe0681d"
+    },
+    "budget-phenom": {
+      "logC": -0.9481963847429642,
+      "logp_star": -1.5167500881705103,
+      "gamma": 1.474648479831725,
+      "delta": -1.2640603331275242,
+      "se": [
+        0.1170647171854843,
+        0.03056265341676375,
+        0.11489538226495771,
+        0.3744142515511473
+      ],
+      "chi2": 26.05877610247984,
+      "dof": 9,
+      "points": 13,
+      "sigma_min": 0.28,
+      "sigma_max": 0.36,
+      "d_max": 11,
+      "p_star": 0.03042635386016121,
+      "sigma_star": 0.40943813071179624,
+      "alt": {
+        "logC": -0.4512117924577145,
+        "logp_star": -1.3817114356394573,
+        "gamma": 1.0923204221275278,
+        "delta": 0.0,
+        "se": [
+          0.06690506607546869,
+          0.015747358588435994,
+          0.027709480023209717
+        ],
+        "chi2": 59.06093843133149,
+        "dof": 10,
+        "points": 13,
+        "sigma_min": 0.28,
+        "sigma_max": 0.36,
+        "d_max": 11,
+        "p_star": 0.04152298479746277,
+        "sigma_star": 0.4347937867160754
+      },
+      "campaign_hash": "3798af61e55291e6f297b9e4afbfc8c98939154ab1a5505ecb1eb11d820b58b8"
+    }
+  },
+  "min_distance": [
+    {
+      "campaign": "budget-cc-hard",
+      "target": 1e-06,
+      "squeezing_db": 8.0,
+      "sigma": 0.2815042799373673,
+      "d_min": 7,
+      "d_min_alt": 5,
+      "sigma_in_data": false
+    },
+    {
+      "campaign": "budget-cc-hard",
+      "target": 1e-06,
+      "squeezing_db": 10.0,
+      "sigma": 0.22360679774997896,
+      "d_min": 3,
+      "d_min_alt": 3,
+      "sigma_in_data": false
+    },
+    {
+      "campaign": "budget-cc-hard",
+      "target": 1e-06,
+      "squeezing_db": 12.0,
+      "sigma": 0.17761719292909026,
+      "d_min": 3,
+      "d_min_alt": 3,
+      "sigma_in_data": false
+    },
+    {
+      "campaign": "budget-cc-hard",
+      "target": 1e-06,
+      "squeezing_db": 15.0,
+      "sigma": 0.12574334296829354,
+      "d_min": 3,
+      "d_min_alt": 3,
+      "sigma_in_data": false
+    },
+    {
+      "campaign": "budget-cc-hard",
+      "target": 1e-09,
+      "squeezing_db": 8.0,
+      "sigma": 0.2815042799373673,
+      "d_min": 9,
+      "d_min_alt": 9,
+      "sigma_in_data": false
+    },
+    {
+      "campaign": "budget-cc-hard",
+      "target": 1e-09,
+      "squeezing_db": 10.0,
+      "sigma": 0.22360679774997896,
+      "d_min": 5,
+      "d_min_alt": 5,
+      "sigma_in_data": false
+    },
+    {
+      "campaign": "budget-cc-hard",
+      "target": 1e-09,
+      "squeezing_db": 12.0,
+      "sigma": 0.17761719292909026,
+      "d_min": 3,
+      "d_min_alt": 3,
+      "sigma_in_data": false
+    },
+    {
+      "campaign": "budget-cc-hard",
+      "target": 1e-09,
+      "squeezing_db": 15.0,
+      "sigma": 0.12574334296829354,
+      "d_min": 3,
+      "d_min_alt": 3,
+      "sigma_in_data": false
+    },
+    {
+      "campaign": "budget-cc-analog",
+      "target": 1e-06,
+      "squeezing_db": 8.0,
+      "sigma": 0.2815042799373673,
+      "d_min": 3,
+      "d_min_alt": 3,
+      "sigma_in_data": false
+    },
+    {
+      "campaign": "budget-cc-analog",
+      "target": 1e-06,
+      "squeezing_db": 10.0,
+      "sigma": 0.22360679774997896,
+      "d_min": 3,
+      "d_min_alt": 3,
+      "sigma_in_data": false
+    },
+    {
+      "campaign": "budget-cc-analog",
+      "target": 1e-06,
+      "squeezing_db": 12.0,
+      "sigma": 0.17761719292909026,
+      "d_min": 3,
+      "d_min_alt": 3,
+      "sigma_in_data": false
+    },
+    {
+      "campaign": "budget-cc-analog",
+      "target": 1e-06,
+      "squeezing_db": 15.0,
+      "sigma": 0.12574334296829354,
+      "d_min": 3,
+      "d_min_alt": 3,
+      "sigma_in_data": false
+    },
+    {
+      "campaign": "budget-cc-analog",
+      "target": 1e-09,
+      "squeezing_db": 8.0,
+      "sigma": 0.2815042799373673,
+      "d_min": 5,
+      "d_min_alt": 5,
+      "sigma_in_data": false
+    },
+    {
+      "campaign": "budget-cc-analog",
+      "target": 1e-09,
+      "squeezing_db": 10.0,
+      "sigma": 0.22360679774997896,
+      "d_min": 3,
+      "d_min_alt": 3,
+      "sigma_in_data": false
+    },
+    {
+      "campaign": "budget-cc-analog",
+      "target": 1e-09,
+      "squeezing_db": 12.0,
+      "sigma": 0.17761719292909026,
+      "d_min": 3,
+      "d_min_alt": 3,
+      "sigma_in_data": false
+    },
+    {
+      "campaign": "budget-cc-analog",
+      "target": 1e-09,
+      "squeezing_db": 15.0,
+      "sigma": 0.12574334296829354,
+      "d_min": 3,
+      "d_min_alt": 3,
+      "sigma_in_data": false
+    },
+    {
+      "campaign": "budget-phenom",
+      "target": 1e-06,
+      "squeezing_db": 8.0,
+      "sigma": 0.2815042799373673,
+      "d_min": 7,
+      "d_min_alt": 7,
+      "sigma_in_data": true
+    },
+    {
+      "campaign": "budget-phenom",
+      "target": 1e-06,
+      "squeezing_db": 10.0,
+      "sigma": 0.22360679774997896,
+      "d_min": 5,
+      "d_min_alt": 3,
+      "sigma_in_data": false
+    },
+    {
+      "campaign": "budget-phenom",
+      "target": 1e-06,
+      "squeezing_db": 12.0,
+      "sigma": 0.17761719292909026,
+      "d_min": 3,
+      "d_min_alt": 3,
+      "sigma_in_data": false
+    },
+    {
+      "campaign": "budget-phenom",
+      "target": 1e-06,
+      "squeezing_db": 15.0,
+      "sigma": 0.12574334296829354,
+      "d_min": 3,
+      "d_min_alt": 3,
+      "sigma_in_data": false
+    },
+    {
+      "campaign": "budget-phenom",
+      "target": 1e-09,
+      "squeezing_db": 8.0,
+      "sigma": 0.2815042799373673,
+      "d_min": 11,
+      "d_min_alt": 11,
+      "sigma_in_data": true
+    },
+    {
+      "campaign": "budget-phenom",
+      "target": 1e-09,
+      "squeezing_db": 10.0,
+      "sigma": 0.22360679774997896,
+      "d_min": 5,
+      "d_min_alt": 5,
+      "sigma_in_data": false
+    },
+    {
+      "campaign": "budget-phenom",
+      "target": 1e-09,
+      "squeezing_db": 12.0,
+      "sigma": 0.17761719292909026,
+      "d_min": 5,
+      "d_min_alt": 3,
+      "sigma_in_data": false
+    },
+    {
+      "campaign": "budget-phenom",
+      "target": 1e-09,
+      "squeezing_db": 15.0,
+      "sigma": 0.12574334296829354,
+      "d_min": 3,
+      "d_min_alt": 3,
+      "sigma_in_data": false
+    }
+  ]
+}

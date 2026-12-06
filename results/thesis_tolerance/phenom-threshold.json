@@ -1,0 +1,80 @@
+{
+  "tool": "lidmas.gkp_reference",
+  "argv": [
+    "/Users/dela/Dennis/lidmas_cpp-tolerance/python/lidmas/gkp_reference.py",
+    "--d",
+    "5,7,9,11",
+    "--sigma",
+    "0.38,0.39,0.4,0.41,0.42,0.43",
+    "--shots",
+    "40000",
+    "--decoder",
+    "hard",
+    "--seed",
+    "33",
+    "--workers",
+    "20",
+    "--out",
+    "results/thesis_tolerance/phenom-threshold.csv",
+    "--noise",
+    "phenomenological",
+    "--sigma-meas",
+    "0.38,0.39,0.4,0.41,0.42,0.43"
+  ],
+  "python": "3.13.15",
+  "numpy": "2.5.5",
+  "pymatching": "2.4.0",
+  "platform": "macOS-15.7.4-arm64-arm-64bit-Mach-O",
+  "wall_seconds": 28.04,
+  "csv": "phenom-threshold.csv",
+  "workers": 20,
+  "model": "phenomenological surface-GKP: d noisy syndrome rounds + 1 perfect round, per-round data/measurement flips from single-mode GKP rates",
+  "conventions": "vacuum variance 1/2; s_dB=-10log10(Delta^2); sigma^2=Delta^2/2",
+  "campaign": {
+    "ir_version": "0.2",
+    "name": "phenom-threshold",
+    "program": {
+      "code": "planar_surface",
+      "distances": [
+        5,
+        7,
+        9,
+        11
+      ],
+      "noise_model": "phenomenological",
+      "sectors": [
+        "X",
+        "Z"
+      ]
+    },
+    "physics": {
+      "parameterization": "sigma",
+      "values": [
+        0.38,
+        0.39,
+        0.4,
+        0.41,
+        0.42,
+        0.43
+      ],
+      "conventions": "vac1/2;sdb=-10log10(D2);s2=D2/2"
+    },
+    "decoder": {
+      "name": "mwpm",
+      "mode": "hard",
+      "prior": "matched"
+    },
+    "execution": {
+      "engine": "reference",
+      "shots": 40000,
+      "seed": 33,
+      "threads": 20,
+      "tier": "T2"
+    },
+    "record": {
+      "out_dir": "results/thesis_tolerance"
+    }
+  },
+  "campaign_hash": "0b1385b94c4cf391a7beccee4a1578ebdad1bbe0fd768edcbae29dcd4cd489b4",
+  "ir_version": "0.2"
+}

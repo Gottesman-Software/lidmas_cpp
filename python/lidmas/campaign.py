@@ -1,4 +1,4 @@
-"""Campaign IR v0: validate, compile, and run surface-GKP campaigns.
+"""Campaign IR (v0.2; v0.1 accepted): validate, compile, and run surface-GKP campaigns.
 
 A campaign is a JSON document with five blocks, mirroring the thesis'
 Campaign = (Program, Physics, Decoder, Execution, Record):
@@ -11,6 +11,12 @@ Campaign = (Program, Physics, Decoder, Execution, Record):
     "physics":   {"parameterization": "sigma" | "squeezing_db" | "loss",
                   "values": [..] | "range": [start, stop, step],
                   "conventions": "vac1/2;sdb=-10log10(D2);s2=D2/2"},
+    # v0.2 additions:
+    #   "program.noise_model": "phenomenological" (+ optional "rounds", default d)
+    #   "physics.parameterization": "squeezing_loss" with
+    #       "grid": {"squeezing_db": [..] | {"range": [..]}, "eta": [..] | {"range": [..]}}
+    #     sigma_data = sqrt(sigma_sq^2 + sigma_loss^2); sigma_meas = sigma_sq (ancilla)
+    #   "physics.sigma_meas": fixed measurement width for parameterization "sigma"
     "decoder":   {"name": "mwpm", "mode": "hard" | "analog", "prior": "matched"},
     "execution": {"engine": "reference" | "cpp", "shots": 10000, "seed": 1,
                   "threads": 8, "tier": "T0" | "T1" | "T2" | "T3"},
@@ -36,12 +42,13 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-IR_VERSION = "0.1"
+IR_VERSION = "0.2"
+SUPPORTED_VERSIONS = {"0.1", "0.2"}
 CONVENTIONS = "vac1/2;sdb=-10log10(D2);s2=D2/2"
 SUPPORTED = {
     "code": {"planar_surface"},
-    "noise_model": {"code_capacity"},
-    "parameterization": {"sigma", "squeezing_db", "loss"},
+    "noise_model": {"code_capacity", "phenomenological"},
+    "parameterization": {"sigma", "squeezing_db", "loss", "squeezing_loss"},
     "decoder": {"mwpm"},
     "mode": {"hard", "analog"},
     "prior": {"matched"},
@@ -86,12 +93,40 @@ def _enum(rep: Report, val, path: str, kind: str) -> None:
         rep.err(path, f"unsupported value {val!r}; supported: {sorted(SUPPORTED[kind])}")
 
 
+def _expand_range(rng) -> list[float]:
+    a, b, s = (float(x) for x in rng)
+    k = int(round((b - a) / s))
+    return [round(a + i * s, 10) for i in range(k + 1)]
+
+
 def physics_values(phys: dict) -> list[float]:
     if "values" in phys:
         return [float(v) for v in phys["values"]]
-    a, b, s = (float(x) for x in phys["range"])
-    k = int(round((b - a) / s))
-    return [round(a + i * s, 10) for i in range(k + 1)]
+    return _expand_range(phys["range"])
+
+
+def _axis_values(axis) -> list[float]:
+    if isinstance(axis, dict):
+        return _expand_range(axis["range"])
+    return [float(v) for v in axis]
+
+
+def physics_points(phys: dict) -> list[dict]:
+    """Expand the physics block into points with sigma (data) and sigma_meas."""
+    param = phys["parameterization"]
+    if param == "squeezing_loss":
+        pts = []
+        for s_db in _axis_values(phys["grid"]["squeezing_db"]):
+            for eta in _axis_values(phys["grid"]["eta"]):
+                s_sq = to_sigma("squeezing_db", s_db)
+                s_l = to_sigma("loss", eta)
+                pts.append(dict(value=[s_db, eta], sigma=math.sqrt(s_sq ** 2 + s_l ** 2), sigma_meas=s_sq))
+        return pts
+    out = []
+    for v in physics_values(phys):
+        s = to_sigma(param, v)
+        out.append(dict(value=v, sigma=s, sigma_meas=float(phys.get("sigma_meas", s))))
+    return out
 
 
 def to_sigma(param: str, value: float) -> float:
@@ -111,8 +146,8 @@ def validate(c: dict) -> Report:
         rep.err("$", "campaign must be a JSON object")
         return rep
     ver = _need(rep, c, "$", "ir_version", str)
-    if ver is not None and ver != IR_VERSION:
-        rep.err("$.ir_version", f"unsupported IR version {ver!r} (expected {IR_VERSION})")
+    if ver is not None and ver not in SUPPORTED_VERSIONS:
+        rep.err("$.ir_version", f"unsupported IR version {ver!r} (supported: {sorted(SUPPORTED_VERSIONS)})")
     _need(rep, c, "$", "name", str)
     blocks = {}
     for b in ("program", "physics", "decoder", "execution", "record"):
@@ -120,7 +155,8 @@ def validate(c: dict) -> Report:
     pr, ph, de, ex, rc = (blocks[b] for b in ("program", "physics", "decoder", "execution", "record"))
 
     _enum(rep, _need(rep, pr, "$.program", "code", str), "$.program.code", "code")
-    _enum(rep, _need(rep, pr, "$.program", "noise_model", str), "$.program.noise_model", "noise_model")
+    noise = _need(rep, pr, "$.program", "noise_model", str)
+    _enum(rep, noise, "$.program.noise_model", "noise_model")
     ds = _need(rep, pr, "$.program", "distances", list)
     sectors = pr.get("sectors", ["X", "Z"])
     param = _need(rep, ph, "$.physics", "parameterization", str)
@@ -155,8 +191,57 @@ def validate(c: dict) -> Report:
         rep.err("$.program.sectors", "v0.1 decodes both sectors; must be ['X', 'Z']")
     if conv is not None and conv != CONVENTIONS:
         rep.err("$.physics.conventions", f"convention tag {conv!r} does not match engine convention {CONVENTIONS!r}")
+    v01 = ver == "0.1"
+    if v01 and noise == "phenomenological":
+        rep.err("$.program.noise_model", "phenomenological noise requires ir_version 0.2")
+    if v01 and param == "squeezing_loss":
+        rep.err("$.physics.parameterization", "squeezing_loss requires ir_version 0.2")
+    if noise == "phenomenological":
+        if engine is not None and engine != "reference":
+            rep.err("$.execution.engine", "phenomenological noise currently runs on the reference engine only")
+        if mode is not None and mode != "hard":
+            rep.err("$.decoder.mode", "phenomenological noise currently supports hard decoding only")
+        rounds = pr.get("rounds")
+        if rounds is not None and (isinstance(rounds, bool) or not isinstance(rounds, int) or rounds < 1):
+            rep.err("$.program.rounds", "must be a positive integer")
+    elif "rounds" in pr:
+        rep.err("$.program.rounds", "only meaningful for phenomenological noise")
+    if "sigma_meas" in ph:
+        sm = ph["sigma_meas"]
+        if noise != "phenomenological" or param != "sigma":
+            rep.err("$.physics.sigma_meas", "only allowed with phenomenological noise and parameterization 'sigma'")
+        elif isinstance(sm, bool) or not isinstance(sm, (int, float)) or not 0 < sm < 2:
+            rep.err("$.physics.sigma_meas", "must be a number in (0, 2)")
     has_v, has_r = "values" in ph, "range" in ph
-    if has_v == has_r:
+    if param == "squeezing_loss":
+        grid = ph.get("grid")
+        if has_v or has_r:
+            rep.err("$.physics", "squeezing_loss uses 'grid', not 'values'/'range'")
+        if not isinstance(grid, dict):
+            rep.err("$.physics.grid", "missing; expected {'squeezing_db': .., 'eta': ..}")
+        else:
+            for ax, lo_ok in (("squeezing_db", lambda v: -5 < v < 40), ("eta", lambda v: 0 < v <= 1)):
+                if ax not in grid:
+                    rep.err(f"$.physics.grid.{ax}", "missing")
+                    continue
+                a = grid[ax]
+                try:
+                    if isinstance(a, dict):
+                        r = a.get("range")
+                        if not isinstance(r, list) or len(r) != 3 or float(r[2]) <= 0:
+                            raise ValueError
+                    vals = _axis_values(a)
+                    if not vals:
+                        raise ValueError
+                except (TypeError, ValueError, KeyError):
+                    rep.err(f"$.physics.grid.{ax}", "must be a list of numbers or {'range': [start, stop, step]}")
+                    continue
+                for i, v in enumerate(vals):
+                    if not lo_ok(v):
+                        rep.err(f"$.physics.grid.{ax}[{i}]",
+                                "squeezing must be in (-5, 40) dB" if ax == "squeezing_db"
+                                else "transmissivity eta must be in (0, 1]")
+    elif has_v == has_r:
         rep.err("$.physics", "exactly one of 'values' or 'range' is required")
     elif has_r and (not isinstance(ph["range"], list) or len(ph["range"]) != 3 or float(ph["range"][2]) <= 0):
         rep.err("$.physics.range", "must be [start, stop, step] with step > 0")
@@ -197,12 +282,12 @@ def compile_plan(c: dict, cpp_binary: str = "build-thesis/lidmas_gkp") -> dict:
     rep = validate(c)
     if not rep.ok:
         raise ValueError("invalid campaign:\n  " + "\n  ".join(rep.errors))
-    ph, ex = c["physics"], c["execution"]
-    vals = physics_values(ph)
-    sigmas = [to_sigma(ph["parameterization"], v) for v in vals]
+    ph, ex, pr = c["physics"], c["execution"], c["program"]
+    pts = physics_points(ph)
     out = Path(c["record"]["out_dir"]) / f"{c['name']}.csv"
-    d_arg = ",".join(str(d) for d in c["program"]["distances"])
-    s_arg = ",".join(f"{s:.10g}" for s in sigmas)
+    d_arg = ",".join(str(d) for d in pr["distances"])
+    s_arg = ",".join(f"{p['sigma']:.10g}" for p in pts)
+    phenom = pr["noise_model"] == "phenomenological"
     if ex["engine"] == "cpp":
         cmd = [cpp_binary, f"--d={d_arg}", f"--sigma={s_arg}", f"--shots={ex['shots']}",
                f"--decoder={c['decoder']['mode']}", f"--seed={ex['seed']}",
@@ -210,10 +295,16 @@ def compile_plan(c: dict, cpp_binary: str = "build-thesis/lidmas_gkp") -> dict:
     else:
         cmd = [sys.executable, "-m", "lidmas.gkp_reference", "--d", d_arg, "--sigma", s_arg,
                "--shots", str(ex["shots"]), "--decoder", c["decoder"]["mode"],
-               "--seed", str(ex["seed"]), "--out", str(out)]
-    return dict(campaign_hash=canonical_hash(c), ir_version=IR_VERSION, tier=ex["tier"],
-                points=[dict(d=d, value=v, sigma=s) for d in c["program"]["distances"]
-                        for v, s in zip(vals, sigmas)],
+               "--seed", str(ex["seed"]), "--workers", str(ex.get("threads", 1)), "--out", str(out)]
+        if phenom:
+            cmd += ["--noise", "phenomenological",
+                    "--sigma-meas", ",".join(f"{p['sigma_meas']:.10g}" for p in pts)]
+            if pr.get("rounds") is not None:
+                cmd += ["--rounds", str(pr["rounds"])]
+    return dict(campaign_hash=canonical_hash(c), ir_version=c["ir_version"], tier=ex["tier"],
+                noise_model=pr["noise_model"],
+                points=[dict(d=d, **p) if phenom else dict(d=d, value=p["value"], sigma=p["sigma"])
+                        for d in pr["distances"] for p in pts],
                 command=cmd, output_csv=str(out), warnings=rep.warnings)
 
 
@@ -228,7 +319,7 @@ def run(c: dict) -> int:
     if rc == 0:
         man = Path(plan["output_csv"]).with_suffix(".json")
         data = json.loads(man.read_text()) if man.exists() else {}
-        data.update(campaign=c, campaign_hash=plan["campaign_hash"], ir_version=IR_VERSION)
+        data.update(campaign=c, campaign_hash=plan["campaign_hash"], ir_version=c["ir_version"])
         man.write_text(json.dumps(data, indent=2))
     return rc
 
