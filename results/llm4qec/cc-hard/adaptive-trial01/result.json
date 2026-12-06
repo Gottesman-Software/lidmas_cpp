@@ -1,0 +1,22 @@
+{
+  "task": "cc-hard",
+  "trial": 1,
+  "method": "adaptive",
+  "sigma_ref": 0.5435,
+  "answer": null,
+  "answer_unc": null,
+  "answer_error": null,
+  "estimate": 0.5434648412887821,
+  "estimate_error": 4e-05,
+  "budget_used": 1.0,
+  "steps": 2,
+  "accepted": 2,
+  "rejected": 0,
+  "parse_errors": 0,
+  "llm_seconds": 0.0,
+  "sim_seconds": 1.2,
+  "campaign_hashes": [
+    "d125f7bfd400c4741a834124da3131e434ce66c49514231b2e199f9b0ad3dffe",
+    "03426be665d9bd64178fa4364b1a4db41b8a637263a377113b96d0b492a343a6"
+  ]
+}

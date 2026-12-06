@@ -1,0 +1,19 @@
+{
+  "task": "phenom",
+  "trial": 4,
+  "method": "grid-f0.5",
+  "sigma_ref": 0.41,
+  "answer": null,
+  "answer_unc": null,
+  "answer_error": null,
+  "estimate": 0.40783466119198714,
+  "estimate_error": 0.00217,
+  "budget_used": 0.4999,
+  "steps": 1,
+  "accepted": 1,
+  "rejected": 0,
+  "parse_errors": 0,
+  "llm_seconds": 0.0,
+  "sim_seconds": 5.9,
+  "campaign_hash": "5307b8cfee0e8c4d3267796ae4bf7130322600f9ca5af9b5a97b182a6319d0e6"
+}

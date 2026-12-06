@@ -1,0 +1,82 @@
+{
+  "tool": "lidmas.gkp_reference",
+  "argv": [
+    "/Users/dela/Dennis/lidmas_cpp-llm4qec/python/lidmas/gkp_reference.py",
+    "--d",
+    "5,7,9",
+    "--sigma",
+    "0.25,0.3,0.35,0.4,0.45,0.5,0.55,0.6,0.65",
+    "--shots",
+    "1880",
+    "--decoder",
+    "hard",
+    "--seed",
+    "9000",
+    "--workers",
+    "20",
+    "--out",
+    "results/llm4qec/phenom/adaptive-trial04/stage1.csv",
+    "--noise",
+    "phenomenological",
+    "--sigma-meas",
+    "0.25,0.3,0.35,0.4,0.45,0.5,0.55,0.6,0.65"
+  ],
+  "python": "3.13.15",
+  "numpy": "2.5.5",
+  "pymatching": "2.4.0",
+  "platform": "macOS-15.7.4-arm64-arm-64bit-Mach-O",
+  "wall_seconds": 2.49,
+  "csv": "stage1.csv",
+  "workers": 20,
+  "model": "phenomenological surface-GKP: d noisy syndrome rounds + 1 perfect round, per-round data/measurement flips from single-mode GKP rates",
+  "conventions": "vacuum variance 1/2; s_dB=-10log10(Delta^2); sigma^2=Delta^2/2",
+  "campaign": {
+    "ir_version": "0.2",
+    "name": "stage1",
+    "program": {
+      "code": "planar_surface",
+      "distances": [
+        5,
+        7,
+        9
+      ],
+      "noise_model": "phenomenological",
+      "sectors": [
+        "X",
+        "Z"
+      ]
+    },
+    "physics": {
+      "parameterization": "sigma",
+      "values": [
+        0.25,
+        0.3,
+        0.35,
+        0.4,
+        0.45,
+        0.5,
+        0.55,
+        0.6,
+        0.65
+      ],
+      "conventions": "vac1/2;sdb=-10log10(D2);s2=D2/2"
+    },
+    "decoder": {
+      "name": "mwpm",
+      "mode": "hard",
+      "prior": "matched"
+    },
+    "execution": {
+      "engine": "reference",
+      "shots": 1880,
+      "seed": 9000,
+      "threads": 20,
+      "tier": "T0"
+    },
+    "record": {
+      "out_dir": "results/llm4qec/phenom/adaptive-trial04"
+    }
+  },
+  "campaign_hash": "f0315a11a0744ec382141be66668b9d0081f692e653fc6d64cae4870f8ed1a3e",
+  "ir_version": "0.2"
+}

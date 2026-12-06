@@ -1,0 +1,19 @@
+{
+  "task": "cc-analog",
+  "trial": 3,
+  "method": "grid-f0.5",
+  "sigma_ref": 0.6,
+  "answer": null,
+  "answer_unc": null,
+  "answer_error": null,
+  "estimate": 0.6081719916132591,
+  "estimate_error": 0.00817,
+  "budget_used": 0.5,
+  "steps": 1,
+  "accepted": 1,
+  "rejected": 0,
+  "parse_errors": 0,
+  "llm_seconds": 0.0,
+  "sim_seconds": 6.9,
+  "campaign_hash": "ce9d557cc7c20ec83b7270ef75b84df4584f5a8c73a424ae181d2873286caa36"
+}

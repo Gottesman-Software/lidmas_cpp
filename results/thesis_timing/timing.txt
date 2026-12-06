@@ -1,0 +1,14 @@
+cpp_analog_t1_r1 19.8339
+cpp_analog_t1_r2 19.762
+cpp_analog_t1_r3 16.7954
+cpp_analog_t20_r1 4.52658
+cpp_analog_t20_r2 4.36777
+cpp_analog_t20_r3 3.00309
+cpp_hard_t1_r1 19.33
+cpp_hard_t1_r2 19.2331
+cpp_hard_t1_r3 19.163
+cpp_hard_t20_r1 2.87578
+cpp_hard_t20_r2 2.82848
+cpp_hard_t20_r3 1.76236
+py_analog 94.23
+py_hard 31.63

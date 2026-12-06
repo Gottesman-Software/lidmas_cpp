@@ -1,0 +1,29 @@
+{
+  "tool": "lidmas.gkp_reference",
+  "argv": [
+    "/Users/dela/Dennis/lidmas_cpp-llm4qec/python/lidmas/gkp_reference.py",
+    "--d",
+    "5,7,9,11,13",
+    "--sigma",
+    "0.48,0.50,0.52,0.54,0.56,0.58",
+    "--shots",
+    "40000",
+    "--decoder",
+    "hard",
+    "--seed",
+    "20261206",
+    "--workers",
+    "1",
+    "--out",
+    "results/thesis_timing/py_hard.csv"
+  ],
+  "python": "3.13.15",
+  "numpy": "2.5.5",
+  "pymatching": "2.4.0",
+  "platform": "macOS-15.7.4-arm64-arm-64bit-Mach-O",
+  "wall_seconds": 31.63,
+  "csv": "py_hard.csv",
+  "workers": 1,
+  "model": "code-capacity surface-GKP, iid Gaussian shifts, ideal GKP syndrome",
+  "conventions": "vacuum variance 1/2; s_dB=-10log10(Delta^2); sigma^2=Delta^2/2"
+}

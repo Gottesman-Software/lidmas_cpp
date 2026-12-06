@@ -1,0 +1,80 @@
+{
+  "tool": "lidmas.gkp_reference",
+  "argv": [
+    "/Users/dela/Dennis/lidmas_cpp-llm4qec/python/lidmas/gkp_reference.py",
+    "--d",
+    "3,5,7,9,11",
+    "--sigma",
+    "0.25,0.35,0.45,0.55,0.65",
+    "--shots",
+    "5000",
+    "--decoder",
+    "hard",
+    "--seed",
+    "1001",
+    "--workers",
+    "20",
+    "--out",
+    "results/llm4qec/phenom/agent-trial00/step01.csv",
+    "--noise",
+    "phenomenological",
+    "--sigma-meas",
+    "0.25,0.35,0.45,0.55,0.65"
+  ],
+  "python": "3.13.15",
+  "numpy": "2.5.5",
+  "pymatching": "2.4.0",
+  "platform": "macOS-15.7.4-arm64-arm-64bit-Mach-O",
+  "wall_seconds": 8.28,
+  "csv": "step01.csv",
+  "workers": 20,
+  "model": "phenomenological surface-GKP: d noisy syndrome rounds + 1 perfect round, per-round data/measurement flips from single-mode GKP rates",
+  "conventions": "vacuum variance 1/2; s_dB=-10log10(Delta^2); sigma^2=Delta^2/2",
+  "campaign": {
+    "ir_version": "0.2",
+    "name": "step01",
+    "program": {
+      "code": "planar_surface",
+      "distances": [
+        3,
+        5,
+        7,
+        9,
+        11
+      ],
+      "noise_model": "phenomenological",
+      "sectors": [
+        "X",
+        "Z"
+      ]
+    },
+    "physics": {
+      "parameterization": "sigma",
+      "values": [
+        0.25,
+        0.35,
+        0.45,
+        0.55,
+        0.65
+      ],
+      "conventions": "vac1/2;sdb=-10log10(D2);s2=D2/2"
+    },
+    "decoder": {
+      "name": "mwpm",
+      "mode": "hard",
+      "prior": "matched"
+    },
+    "execution": {
+      "engine": "reference",
+      "shots": 5000,
+      "seed": 1001,
+      "threads": 20,
+      "tier": "T0"
+    },
+    "record": {
+      "out_dir": "results/llm4qec/phenom/agent-trial00"
+    }
+  },
+  "campaign_hash": "26ae25f0e96d5274028aa4cf03ee7ec16d8fdb5aa011706d15f2d9b0984db275",
+  "ir_version": "0.2"
+}

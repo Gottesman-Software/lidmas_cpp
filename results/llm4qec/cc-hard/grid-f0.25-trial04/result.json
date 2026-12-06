@@ -1,0 +1,19 @@
+{
+  "task": "cc-hard",
+  "trial": 4,
+  "method": "grid-f0.25",
+  "sigma_ref": 0.5435,
+  "answer": null,
+  "answer_unc": null,
+  "answer_error": null,
+  "estimate": 0.5475402223873598,
+  "estimate_error": 0.00404,
+  "budget_used": 0.25,
+  "steps": 1,
+  "accepted": 1,
+  "rejected": 0,
+  "parse_errors": 0,
+  "llm_seconds": 0.0,
+  "sim_seconds": 1.0,
+  "campaign_hash": "5aab08c653672cd1261f13dd0ebee1a610ca6057e672d85ee4479b71723fd573"
+}
