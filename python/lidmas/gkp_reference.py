@@ -4,6 +4,9 @@ This module is the *serial reference path* for LiDMaS+: a small, independently
 checkable implementation against which optimized C++ paths are validated
 (serial-versus-optimized agreement testing).
 
+A second model, ``run_point_phenomenological``, adds noisy syndrome rounds
+(d noisy rounds + one perfect round, space-time MWPM); see its docstring.
+
 Model (code capacity, ideal GKP syndrome extraction):
   * each data mode of a planar surface code suffers independent Gaussian shifts
     xi_q, xi_p ~ N(0, sigma^2);
@@ -241,6 +244,72 @@ def run_point(d: int, sigma: float, shots: int, decoder: str, seed: int):
     return SectorResult(shots, fail_x), SectorResult(shots, fail_z)
 
 
+# ---------------------------------------------------------------------------
+# Phenomenological model: noisy syndrome rounds
+# ---------------------------------------------------------------------------
+
+
+def _phenom_sector(h: np.ndarray, logical: np.ndarray, p_data: float, p_meas: float,
+                   rounds: int, shots: int, rng: np.random.Generator,
+                   batch: int = 4096) -> int:
+    """Failures of one sector under the phenomenological model.
+
+    ``rounds`` noisy syndrome measurements are followed by one perfect round.
+    Before each of the rounds + 1 measurements every data qubit flips with
+    probability p_data; each noisy measurement outcome flips with probability
+    p_meas. Detection events are differences of consecutive outcomes and are
+    decoded on the (rounds + 1)-layer space-time graph by exact MWPM.
+    Detector index = layer * n_checks + check (PyMatching's convention).
+    """
+    import pymatching
+
+    m_checks, n = h.shape
+    layers = rounds + 1
+    matching = pymatching.Matching.from_check_matrix(
+        h, error_probabilities=max(p_data, 1e-15), repetitions=layers,
+        measurement_error_probabilities=max(p_meas, 1e-15))
+    hT = h.T.astype(np.uint8)
+    fails = 0
+    done = 0
+    while done < shots:
+        b = min(batch, shots - done)
+        flips = (rng.random((b, layers, n)) < p_data).astype(np.uint8)
+        cum = np.bitwise_xor.accumulate(flips, axis=1)            # error before each measurement
+        synd = (cum.reshape(b * layers, n) @ hT % 2).reshape(b, layers, m_checks).astype(np.uint8)
+        if p_meas > 0:
+            meas_err = (rng.random((b, rounds, m_checks)) < p_meas).astype(np.uint8)
+            synd[:, :rounds] ^= meas_err                          # last layer is perfect
+        det = synd.copy()
+        det[:, 1:] ^= synd[:, :-1]
+        pred = matching.decode_batch(det.reshape(b, layers * m_checks))
+        residual = cum[:, -1] ^ pred.astype(np.uint8)
+        fails += int(((residual @ logical) % 2).sum())
+        done += b
+    return fails
+
+
+def run_point_phenomenological(d: int, p_data: float, p_meas: float, shots: int, seed: int,
+                               rounds: int | None = None):
+    """Both sectors of the planar code under phenomenological noise (rounds = d by default)."""
+    code = PlanarSurfaceCode(d)
+    rng = np.random.default_rng(seed)
+    t = d if rounds is None else rounds
+    fx = _phenom_sector(code.hz, code.z_logical, p_data, p_meas, t, shots, rng)
+    fz = _phenom_sector(code.hx, code.x_logical, p_data, p_meas, t, shots, rng)
+    return SectorResult(shots, fx), SectorResult(shots, fz)
+
+
+def gkp_phenomenological_rates(sigma_data: float, sigma_meas: float) -> tuple[float, float]:
+    """Map GKP shift widths to per-round data and measurement flip probabilities.
+
+    Assumes each GKP correction round removes the sub-lattice residual (ideal
+    rounding), so per-round digitized flips are independent with the
+    single-mode probability of Eq. (gkp_pl); the ancilla's own shift width
+    sets the syndrome-bit error rate.
+    """
+    return single_mode_logical_error(sigma_data), single_mode_logical_error(sigma_meas)
+
+
 def wilson(k: int, n: int, z: float = 1.959963984540054):
     if n == 0:
         return 0.0, 1.0
@@ -264,6 +333,14 @@ def _parse_range(text: str) -> list[float]:
     return [float(t) for t in text.split(",")]
 
 
+def _run_job(t):
+    phenom, d, sigma, sm, shots, decoder, seed, rounds = t
+    if phenom:
+        p_d, p_m = gkp_phenomenological_rates(sigma, sm)
+        return run_point_phenomenological(d, p_d, p_m, shots, seed, rounds)
+    return run_point(d, sigma, shots, decoder, seed)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--d", default="3,5,7", help="comma-separated distances")
@@ -272,7 +349,13 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--db", help="squeezing in dB, start:stop:step or list")
     ap.add_argument("--shots", type=int, default=10000)
     ap.add_argument("--decoder", choices=["hard", "analog"], default="hard")
+    ap.add_argument("--noise", choices=["code_capacity", "phenomenological"], default="code_capacity")
+    ap.add_argument("--sigma-meas", dest="sigma_meas",
+                    help="phenomenological: measurement shift widths, paired element-wise with --sigma")
+    ap.add_argument("--rounds", type=int, default=None, help="phenomenological: noisy rounds (default d)")
     ap.add_argument("--seed", type=int, default=20261206)
+    ap.add_argument("--workers", type=int, default=1,
+                    help="processes over points; results do not depend on this (per-point seeds)")
     ap.add_argument("--out", required=True, help="CSV output; a .json manifest is written alongside")
     args = ap.parse_args(argv)
 
@@ -281,24 +364,45 @@ def main(argv: list[str] | None = None) -> int:
         sigmas = _parse_range(args.sigma)
     else:
         sigmas = [sigma_from_db(x) for x in _parse_range(args.db)]
+    phenom = args.noise == "phenomenological"
+    if phenom:
+        if args.decoder != "hard":
+            ap.error("phenomenological noise supports --decoder hard only")
+        sig_meas = _parse_range(args.sigma_meas) if args.sigma_meas else list(sigmas)
+        if len(sig_meas) != len(sigmas):
+            ap.error("--sigma-meas must have as many entries as --sigma")
+    else:
+        sig_meas = [0.0] * len(sigmas)
 
     out = Path(args.out)
     rows = []
     t0 = time.time()
-    for di, d in enumerate(ds):
-        for si, sigma in enumerate(sigmas):
-            seed = args.seed + 1000003 * di + 7919 * si
-            rx, rz = run_point(d, sigma, args.shots, args.decoder, seed)
-            ler = (rx.failures + rz.failures) / (2 * args.shots)  # per-sector average
-            lo, hi = wilson(rx.failures, args.shots)
-            rows.append(dict(d=d, sigma=sigma, db=db_from_sigma(sigma), decoder=args.decoder,
-                             shots=args.shots, seed=seed, fail_x=rx.failures, fail_z=rz.failures,
-                             ler_x=rx.failures / args.shots, ler_x_lo=lo, ler_x_hi=hi,
-                             ler_z=rz.failures / args.shots, ler_mean=ler,
-                             p_mode=single_mode_logical_error(sigma)))
-            print(f"d={d} sigma={sigma:.4f} ({db_from_sigma(sigma):.2f} dB) "
-                  f"LER_X={rx.failures/args.shots:.4g} LER_Z={rz.failures/args.shots:.4g}",
-                  file=sys.stderr)
+    jobs = [(d, sigma, sm, args.seed + 1000003 * di + 7919 * si)
+            for di, d in enumerate(ds) for si, (sigma, sm) in enumerate(zip(sigmas, sig_meas))]
+    task = [(phenom, d, sigma, sm, args.shots, args.decoder, seed, args.rounds)
+            for d, sigma, sm, seed in jobs]
+    if args.workers > 1:
+        from multiprocessing import get_context
+        with get_context("spawn").Pool(args.workers) as pool:
+            results = pool.map(_run_job, task, chunksize=1)
+    else:
+        results = [_run_job(t) for t in task]
+    for (d, sigma, sm, seed), (rx, rz) in zip(jobs, results):
+        ler = (rx.failures + rz.failures) / (2 * args.shots)  # per-sector average
+        lo, hi = wilson(rx.failures, args.shots)
+        row = dict(d=d, sigma=sigma, db=db_from_sigma(sigma), decoder=args.decoder,
+                   shots=args.shots, seed=seed, fail_x=rx.failures, fail_z=rz.failures,
+                   ler_x=rx.failures / args.shots, ler_x_lo=lo, ler_x_hi=hi,
+                   ler_z=rz.failures / args.shots, ler_mean=ler,
+                   p_mode=single_mode_logical_error(sigma))
+        if phenom:
+            row.update(noise="phenomenological", sigma_meas=sm,
+                       p_meas=single_mode_logical_error(sm),
+                       rounds=d if args.rounds is None else args.rounds)
+        rows.append(row)
+        print(f"d={d} sigma={sigma:.4f} ({db_from_sigma(sigma):.2f} dB) "
+              f"LER_X={rx.failures/args.shots:.4g} LER_Z={rz.failures/args.shots:.4g}",
+              file=sys.stderr)
     with out.open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
@@ -307,8 +411,10 @@ def main(argv: list[str] | None = None) -> int:
     manifest = dict(tool="lidmas.gkp_reference", argv=sys.argv if argv is None else argv,
                     python=platform.python_version(), numpy=np.__version__,
                     pymatching=pymatching.__version__, platform=platform.platform(),
-                    wall_seconds=round(time.time() - t0, 2), csv=out.name,
-                    model="code-capacity surface-GKP, iid Gaussian shifts, ideal GKP syndrome",
+                    wall_seconds=round(time.time() - t0, 2), csv=out.name, workers=args.workers,
+                    model=("phenomenological surface-GKP: d noisy syndrome rounds + 1 perfect round, "
+                           "per-round data/measurement flips from single-mode GKP rates")
+                    if phenom else "code-capacity surface-GKP, iid Gaussian shifts, ideal GKP syndrome",
                     conventions="vacuum variance 1/2; s_dB=-10log10(Delta^2); sigma^2=Delta^2/2")
     out.with_suffix(".json").write_text(json.dumps(manifest, indent=2))
     return 0

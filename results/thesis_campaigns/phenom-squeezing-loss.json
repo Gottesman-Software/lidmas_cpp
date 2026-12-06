@@ -1,0 +1,77 @@
+{
+  "tool": "lidmas.gkp_reference",
+  "argv": [
+    "/Users/dela/Dennis/lidmas_cpp-tolerance/python/lidmas/gkp_reference.py",
+    "--d",
+    "5,7",
+    "--sigma",
+    "0.2236067977,0.2451550736,0.1992897683,0.2231981672",
+    "--shots",
+    "1000",
+    "--decoder",
+    "hard",
+    "--seed",
+    "11",
+    "--out",
+    "results/thesis_campaigns/phenom-squeezing-loss.csv",
+    "--noise",
+    "phenomenological",
+    "--sigma-meas",
+    "0.2236067977,0.2236067977,0.1992897683,0.1992897683"
+  ],
+  "python": "3.13.15",
+  "numpy": "2.5.5",
+  "pymatching": "2.4.0",
+  "platform": "macOS-15.7.4-arm64-arm-64bit-Mach-O",
+  "wall_seconds": 0.71,
+  "csv": "phenom-squeezing-loss.csv",
+  "model": "phenomenological surface-GKP: d noisy syndrome rounds + 1 perfect round, per-round data/measurement flips from single-mode GKP rates",
+  "conventions": "vacuum variance 1/2; s_dB=-10log10(Delta^2); sigma^2=Delta^2/2",
+  "campaign": {
+    "ir_version": "0.2",
+    "name": "phenom-squeezing-loss",
+    "program": {
+      "code": "planar_surface",
+      "distances": [
+        5,
+        7
+      ],
+      "noise_model": "phenomenological",
+      "sectors": [
+        "X",
+        "Z"
+      ]
+    },
+    "physics": {
+      "parameterization": "squeezing_loss",
+      "grid": {
+        "squeezing_db": [
+          10.0,
+          11.0
+        ],
+        "eta": [
+          1.0,
+          0.99
+        ]
+      },
+      "conventions": "vac1/2;sdb=-10log10(D2);s2=D2/2"
+    },
+    "decoder": {
+      "name": "mwpm",
+      "mode": "hard",
+      "prior": "matched"
+    },
+    "execution": {
+      "engine": "reference",
+      "shots": 1000,
+      "seed": 11,
+      "threads": 1,
+      "tier": "T1"
+    },
+    "record": {
+      "out_dir": "results/thesis_campaigns"
+    }
+  },
+  "campaign_hash": "3340756e07cd76eba169433345794634585cb673d896f753f8e7592f24d4fa69",
+  "ir_version": "0.2"
+}
