@@ -139,8 +139,14 @@ def _bootstrap_delta(
     if bootstrap <= 1:
         return (empirical, empirical, empirical, float("nan"))
 
-    src_idx = rng.integers(0, ns, size=(bootstrap, ns), dtype=np.int64)
-    ref_idx = rng.integers(0, nr, size=(bootstrap, nr), dtype=np.int64)
+    if ns == nr:
+        # Streams generated from a shared noise realisation are line-aligned,
+        # so resample line indices jointly (paired bootstrap).
+        src_idx = rng.integers(0, ns, size=(bootstrap, ns), dtype=np.int64)
+        ref_idx = src_idx
+    else:
+        src_idx = rng.integers(0, ns, size=(bootstrap, ns), dtype=np.int64)
+        ref_idx = rng.integers(0, nr, size=(bootstrap, nr), dtype=np.int64)
     src_mean = np.mean(source_values[src_idx], axis=1)
     ref_mean = np.mean(reference_values[ref_idx], axis=1)
     deltas = src_mean - ref_mean

@@ -1,4 +1,5 @@
 #include "surface/UnionFindDecoder.h"
+#include "surface/CheckGraphDecoding.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -88,17 +89,19 @@ UnionFindDecoder::UnionFindDecoder(const SurfaceCode& code)
       d_(code.lattice().distance()) {}
 
 std::vector<int> UnionFindDecoder::decode(const SurfaceSyndrome& syn) {
+    // Lattice-independent union-find on the check-matrix graph
+    // (see surface/CheckGraphDecoding.h).
     std::vector<int> corr(code_.n(), 0);
-
     if (!syn.sz.empty()) {
-        const std::vector<int> part = decodeSyndromeUF(syn.sz, true);
+        const auto g = check_graph::build(code_.Hz());
+        const std::vector<int> part = check_graph::decodeUnionFind(g, syn.sz, {});
         for (int i = 0; i < code_.n(); ++i) corr[i] ^= (part[i] & 1);
     }
     if (!syn.sx.empty()) {
-        const std::vector<int> part = decodeSyndromeUF(syn.sx, false);
+        const auto g = check_graph::build(code_.Hx());
+        const std::vector<int> part = check_graph::decodeUnionFind(g, syn.sx, {});
         for (int i = 0; i < code_.n(); ++i) corr[i] ^= (part[i] & 1);
     }
-
     return corr;
 }
 

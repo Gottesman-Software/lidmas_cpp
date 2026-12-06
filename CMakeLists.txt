@@ -119,6 +119,8 @@ add_executable(lidmas
         src/surface/BlossomMWPM.cpp
         include/surface/MWPMDecoder.h
         src/surface/MWPMDecoder.cpp
+        include/surface/CheckGraphDecoding.h
+        src/surface/CheckGraphDecoding.cpp
         include/surface/UnionFindDecoder.h
         src/surface/UnionFindDecoder.cpp
         include/plugins/stub/StubSurfacePlugin.h

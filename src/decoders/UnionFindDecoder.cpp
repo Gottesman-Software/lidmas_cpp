@@ -1,4 +1,7 @@
 #include "decoders/UnionFindDecoder.h"
+#include "surface/CheckGraphDecoding.h"
+#include <cmath>
+#include <limits>
 
 #include <algorithm>
 #include <cmath>
@@ -152,16 +155,27 @@ std::vector<int> UnionFindDecoder::decodeSurface(const SurfaceSyndrome& syn) {
         return corr;
     }
 
+    // Weighted union-find on the check-matrix graph: edge length is the
+    // weight-field cost in units of half the minimum edge cost (>= 1).
     std::vector<int> corr(code_.n(), 0);
-
-    if (!syn.sz.empty()) {
-        const std::vector<int> part = decodeSyndromeUFWeighted(syn.sz, true);
+    auto run = [&](const BinaryMatrix& H, const std::vector<int>& s) {
+        if (s.empty()) return;
+        const auto g = check_graph::build(H);
+        std::vector<double> w(static_cast<size_t>(g.n), 1.0);
+        double wmin = std::numeric_limits<double>::max();
+        for (int e = 0; e < g.n; ++e) {
+            const int v = (g.ev[e] == g.m) ? g.eu[e] : g.ev[e];
+            w[static_cast<size_t>(e)] = std::max(1e-9, weight_field_->edge_weight(g.eu[e], v));
+            wmin = std::min(wmin, w[static_cast<size_t>(e)]);
+        }
+        const check_graph::EdgeCost len = [&](int e, int, int) -> long long {
+            return std::max<long long>(1, std::llround(2.0 * w[static_cast<size_t>(e)] / wmin));
+        };
+        const std::vector<int> part = check_graph::decodeUnionFind(g, s, len);
         for (int i = 0; i < code_.n(); ++i) corr[i] ^= (part[i] & 1);
-    }
-    if (!syn.sx.empty()) {
-        const std::vector<int> part = decodeSyndromeUFWeighted(syn.sx, false);
-        for (int i = 0; i < code_.n(); ++i) corr[i] ^= (part[i] & 1);
-    }
+    };
+    run(code_.Hz(), syn.sz);
+    run(code_.Hx(), syn.sx);
 
     last_logical_failure_.store(computeLogicalFailure(corr), std::memory_order_relaxed);
     return corr;

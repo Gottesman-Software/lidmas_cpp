@@ -60,6 +60,20 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--sigma", type=float, default=0.18, help="Sigma value in request noise metadata.")
     parser.add_argument("--seed", type=int, default=20260409, help="RNG seed.")
     parser.add_argument(
+        "--shared-noise-seed",
+        type=int,
+        choices=(0, 1),
+        default=1,
+        help="1: every source uses the same noise realisation (paired streams); 0: legacy per-source seeds.",
+    )
+    parser.add_argument(
+        "--final-round-noiseless",
+        type=int,
+        choices=(0, 1),
+        default=1,
+        help="1: the last round is a noiseless readout (standard memory-experiment closure).",
+    )
+    parser.add_argument(
         "--emit-x-events",
         type=int,
         choices=(0, 1),
@@ -95,29 +109,29 @@ def parse_args() -> argparse.Namespace:
 
 
 def build_surface_geometry(distance: int) -> SurfaceGeometry:
+    """Standard planar surface code, identical to src/surface/SurfaceLattice.cpp.
+
+    n = d^2 + (d-1)^2 data qubits on edges, d(d-1) star (X) checks and d(d-1)
+    plaquette (Z) checks, one logical qubit (k = 1) and distance d.
+    """
     if distance < 3 or (distance % 2) == 0:
         raise SystemExit("Error: --distance must be odd and >= 3.")
 
     d = distance
-    n_data = 2 * d * (d - 1)
-    n_x = d * d
-    n_z = (d - 1) * (d - 1)
+    n_data = d * d + (d - 1) * (d - 1)
+    n_x = d * (d - 1)
+    n_z = d * (d - 1)
 
     def h_index(x: int, y: int) -> int:
-        return y * (d - 1) + x
+        return y * d + x
 
     def v_index(x: int, y: int) -> int:
-        h_count = d * (d - 1)
-        return h_count + y * d + x
+        return d * d + y * (d - 1) + x
 
     x_supports: list[list[int]] = []
     for y in range(d):
-        for x in range(d):
-            support: list[int] = []
-            if x > 0:
-                support.append(h_index(x - 1, y))
-            if x < d - 1:
-                support.append(h_index(x, y))
+        for x in range(d - 1):
+            support = [h_index(x, y), h_index(x + 1, y)]
             if y > 0:
                 support.append(v_index(x, y - 1))
             if y < d - 1:
@@ -126,13 +140,12 @@ def build_surface_geometry(distance: int) -> SurfaceGeometry:
 
     z_supports: list[list[int]] = []
     for y in range(d - 1):
-        for x in range(d - 1):
-            support = [
-                h_index(x, y),
-                h_index(x, y + 1),
-                v_index(x, y),
-                v_index(x + 1, y),
-            ]
+        for x in range(d):
+            support = [h_index(x, y), h_index(x, y + 1)]
+            if x > 0:
+                support.append(v_index(x - 1, y))
+            if x < d - 1:
+                support.append(v_index(x, y))
             z_supports.append(support)
 
     return SurfaceGeometry(
@@ -360,8 +373,10 @@ def _apply_measurement_noise(bits: list[int], p_meas: float, rng: random.Random)
 
 
 def _logical_x_indices(geom: SurfaceGeometry) -> list[int]:
-    y_mid = geom.distance // 2
-    return [y_mid * (geom.distance - 1) + x for x in range(geom.distance - 1)]
+    """Weight-d test row h(x, mid): commutes with every star (k = 1 logical)."""
+    d = geom.distance
+    y_mid = d // 2
+    return [y_mid * d + x for x in range(d)]
 
 
 def _error_indices(bits: list[int]) -> list[int]:
@@ -392,13 +407,16 @@ def _truth_record(
         "round_index": shot_index,
         "dataset": dataset_name,
         "n_qubits": geom.n_data,
-        "logical_observable": "x_error_midline_parity",
+        "logical_observable": "logical_x_row",
         "logical_indices": logical_indices,
         "logical_truth": _parity_on(logical_indices, x_bits),
         "x_error_indices": _error_indices(x_bits),
         "z_error_indices": _error_indices(z_bits),
         "truth_model": truth_model,
     }
+
+
+FINAL_ROUND_NOISELESS = True  # set from --final-round-noiseless in main()
 
 
 def _simulate_repeated_round_events(
@@ -412,7 +430,10 @@ def _simulate_repeated_round_events(
     rng: random.Random,
     emit_x_events: bool,
     emit_z_events: bool,
+    final_round_noiseless: bool | None = None,
 ) -> tuple[list[dict[str, Any]], list[int], list[int]]:
+    if final_round_noiseless is None:
+        final_round_noiseless = FINAL_ROUND_NOISELESS
     x_bits = [0] * geom.n_data
     z_bits = [0] * geom.n_data
     prev_sx = [0] * geom.n_x
@@ -422,8 +443,13 @@ def _simulate_repeated_round_events(
     for r in range(rounds):
         _apply_data_noise(x_bits, z_bits, p_gate=p_gate, p_idle=p_idle, rng=rng)
         sx, sz = round_sampler(x_bits, z_bits)
-        _apply_measurement_noise(sx, p_meas, rng)
-        _apply_measurement_noise(sz, p_meas, rng)
+        # Always draw measurement-noise randomness so the RNG stream is identical
+        # whether or not the final round is noiseless.
+        sx_noisy, sz_noisy = list(sx), list(sz)
+        _apply_measurement_noise(sx_noisy, p_meas, rng)
+        _apply_measurement_noise(sz_noisy, p_meas, rng)
+        if not (final_round_noiseless and r == rounds - 1):
+            sx, sz = sx_noisy, sz_noisy
 
         if emit_x_events:
             for i in range(geom.n_x):
@@ -448,58 +474,50 @@ def _digitize_periodic(value: float, period: float, width: float, bias: float = 
     return 1 if abs(wrapped) > width else 0
 
 
+GKP_VARIANT_LABELS = {
+    "lidmas_reference": "nearest_rounding",
+    "pennylane": "biased_rounding",
+    "qiskit": "noisy_readout",
+    "cirq": "window_threshold",
+}
+
+
 def _build_gkp_round_sampler(geom: SurfaceGeometry, variant: str, rng: random.Random) -> RoundSampler:
+    """Digitized GKP-concatenated planar code (inner readout -> outer parity).
+
+    Each mode's displacement q is read out and digitized to a logical bit;
+    the outer syndrome bit is the parity of the digitized bits over the
+    check support. The hidden truth uses the nearest-lattice-point rule on
+    the noiseless displacement, so only the readout/digitization rule differs
+    between the four streams. These rules are written in Python and do NOT
+    call PennyLane, Qiskit or Cirq; the dataset keys are kept only for
+    pipeline compatibility (see GKP_VARIANT_LABELS):
+
+      lidmas_reference -> nearest_rounding : round(q / sqrt(pi)) mod 2
+      pennylane        -> biased_rounding  : round((q + 0.10 sqrt(pi)) / sqrt(pi)) mod 2
+      qiskit           -> noisy_readout    : round((q + N(0, 0.10 sqrt(pi))) / sqrt(pi)) mod 2
+      cirq             -> window_threshold : legacy rule, 1 if |wrap(q)| > 0.25 sqrt(pi)
+    """
     sqrt_pi = math.sqrt(math.pi)
 
-    def sampler(q_shift: list[int], p_shift: list[int]) -> tuple[list[int], list[int]]:
-        raise RuntimeError("unreachable")
+    def digitize(q: float) -> int:
+        if variant == "pennylane":
+            return int(round((q + 0.10 * sqrt_pi) / sqrt_pi)) & 1
+        if variant == "qiskit":
+            return int(round((q + rng.gauss(0.0, 0.10 * sqrt_pi)) / sqrt_pi)) & 1
+        if variant == "cirq":
+            return _digitize_periodic(q, period=sqrt_pi, width=0.25 * sqrt_pi)
+        return int(round(q / sqrt_pi)) & 1
 
     def from_float_states(q_shift_f: list[float], p_shift_f: list[float]) -> tuple[list[int], list[int]]:
-        sx: list[int] = []
-        sz: list[int] = []
-
-        for support in geom.x_supports:
-            if not support:
-                sx.append(0)
-                continue
-            scale = math.sqrt(float(len(support)))
-            value = sum(p_shift_f[q] for q in support) / scale
-            if variant == "pennylane":
-                bit = _digitize_periodic(value, period=sqrt_pi, width=0.22 * sqrt_pi, bias=0.04 * sqrt_pi)
-            elif variant == "qiskit":
-                scaled = (value / (0.5 * sqrt_pi)) + rng.gauss(0.0, 0.08)
-                bit = int(abs(int(round(scaled))) % 2 == 1)
-            elif variant == "cirq":
-                phase = value / sqrt_pi
-                bit = int(math.sin(math.pi * phase) > 0.0)
-            else:
-                bit = _digitize_periodic(value, period=sqrt_pi, width=0.25 * sqrt_pi, bias=0.0)
-            sx.append(bit)
-
-        for support in geom.z_supports:
-            if not support:
-                sz.append(0)
-                continue
-            scale = math.sqrt(float(len(support)))
-            value = sum(q_shift_f[q] for q in support) / scale
-            if variant == "pennylane":
-                bit = _digitize_periodic(value, period=sqrt_pi, width=0.22 * sqrt_pi, bias=-0.03 * sqrt_pi)
-            elif variant == "qiskit":
-                scaled = (value / (0.5 * sqrt_pi)) + rng.gauss(0.0, 0.08)
-                bit = int(abs(int(round(scaled))) % 2 == 1)
-            elif variant == "cirq":
-                phase = value / sqrt_pi
-                bit = int(math.cos(math.pi * phase) < 0.0)
-            else:
-                bit = _digitize_periodic(value, period=sqrt_pi, width=0.25 * sqrt_pi, bias=0.0)
-            sz.append(bit)
-
+        bq = [digitize(v) for v in q_shift_f]
+        bp = [digitize(v) for v in p_shift_f]
+        sx = [sum(bp[q] for q in support) & 1 for support in geom.x_supports]
+        sz = [sum(bq[q] for q in support) & 1 for support in geom.z_supports]
         return sx, sz
 
     def sampler_adapter(x_bits: list[int], z_bits: list[int]) -> tuple[list[int], list[int]]:
-        q_shift_f = [float(v) for v in x_bits]
-        p_shift_f = [float(v) for v in z_bits]
-        return from_float_states(q_shift_f, p_shift_f)
+        return from_float_states([float(v) for v in x_bits], [float(v) for v in z_bits])
 
     sampler = sampler_adapter
     sampler.from_float_states = from_float_states  # type: ignore[attr-defined]
@@ -555,8 +573,11 @@ def _simulate_gkp_repeated_round_events(
             sx, sz = round_sampler.from_float_states(q_shift, p_shift)  # type: ignore[attr-defined]
         else:
             sx, sz = round_sampler([int(v) for v in q_shift], [int(v) for v in p_shift])
-        _apply_measurement_noise(sx, p_meas, rng)
-        _apply_measurement_noise(sz, p_meas, rng)
+        sx_noisy, sz_noisy = list(sx), list(sz)
+        _apply_measurement_noise(sx_noisy, p_meas, rng)
+        _apply_measurement_noise(sz_noisy, p_meas, rng)
+        if not (FINAL_ROUND_NOISELESS and r == rounds - 1):
+            sx, sz = sx_noisy, sz_noisy
 
         if emit_x_events:
             for i in range(geom.n_x):
@@ -571,8 +592,9 @@ def _simulate_gkp_repeated_round_events(
         prev_sz = sz
 
     sqrt_pi = math.sqrt(math.pi)
-    x_bits = [_digitize_periodic(v, period=sqrt_pi, width=0.25 * sqrt_pi, bias=0.0) for v in q_shift]
-    z_bits = [_digitize_periodic(v, period=sqrt_pi, width=0.25 * sqrt_pi, bias=0.0) for v in p_shift]
+    # Hidden truth: per-qubit logical flip of the inner GKP code (nearest lattice point).
+    x_bits = [int(round(v / sqrt_pi)) & 1 for v in q_shift]
+    z_bits = [int(round(v / sqrt_pi)) & 1 for v in p_shift]
     return events, x_bits, z_bits
 
 
@@ -746,7 +768,7 @@ def _write_dataset_gkp(
                         geom=geom,
                         x_bits=x_bits,
                         z_bits=z_bits,
-                        truth_model="gkp_reference_digitized_shift",
+                        truth_model="gkp_nearest_rounding",
                     ),
                     separators=(",", ":"),
                 )
@@ -764,8 +786,15 @@ def _write_dataset_gkp(
     }
 
 
+def _dataset_seed(args: argparse.Namespace, offset: int) -> int:
+    """Shared noise realisation across sources unless --shared-noise-seed=0."""
+    return args.seed if args.shared_noise_seed else args.seed + offset
+
+
 def main() -> int:
+    global FINAL_ROUND_NOISELESS
     args = parse_args()
+    FINAL_ROUND_NOISELESS = bool(args.final_round_noiseless)
     if args.shots <= 0:
         raise SystemExit("Error: --shots must be positive.")
     if args.rounds <= 0:
@@ -855,7 +884,7 @@ def main() -> int:
                 p_gate=p_gate,
                 p_meas=p_meas,
                 p_idle=p_idle,
-                seed=args.seed + 37,
+                seed=_dataset_seed(args, 37),
                 source_backend=qiskit_backend,
                 round_sampler=qiskit_sampler,
                 emit_x_events=emit_x_events,
@@ -875,7 +904,7 @@ def main() -> int:
                 p_gate=p_gate,
                 p_meas=p_meas,
                 p_idle=p_idle,
-                seed=args.seed + 57,
+                seed=_dataset_seed(args, 57),
                 source_backend=cirq_backend,
                 round_sampler=cirq_sampler,
                 emit_x_events=emit_x_events,
@@ -895,7 +924,7 @@ def main() -> int:
                 p_gate=p_gate,
                 p_meas=p_meas,
                 p_idle=p_idle,
-                seed=args.seed + 77,
+                seed=_dataset_seed(args, 77),
                 source_backend="lidmas_surface_reference",
                 round_sampler=classical_sampler,
                 emit_x_events=emit_x_events,
@@ -927,7 +956,7 @@ def main() -> int:
                 jump_prob=jump_prob,
                 jump_scale=jump_scale,
                 seed=args.seed,
-                source_backend="pennylane_gkp_digitized",
+                source_backend="gkp_digitization_biased_rounding",
                 round_sampler=gkp_pennylane_sampler,
                 emit_x_events=emit_x_events,
                 emit_z_events=emit_z_events,
@@ -947,8 +976,8 @@ def main() -> int:
                 p_meas=p_meas,
                 jump_prob=jump_prob,
                 jump_scale=jump_scale,
-                seed=args.seed + 37,
-                source_backend="qiskit_gkp_digitized",
+                seed=_dataset_seed(args, 37),
+                source_backend="gkp_digitization_noisy_readout",
                 round_sampler=gkp_qiskit_sampler,
                 emit_x_events=emit_x_events,
                 emit_z_events=emit_z_events,
@@ -968,8 +997,8 @@ def main() -> int:
                 p_meas=p_meas,
                 jump_prob=jump_prob,
                 jump_scale=jump_scale,
-                seed=args.seed + 57,
-                source_backend="cirq_gkp_digitized",
+                seed=_dataset_seed(args, 57),
+                source_backend="gkp_digitization_window_threshold",
                 round_sampler=gkp_cirq_sampler,
                 emit_x_events=emit_x_events,
                 emit_z_events=emit_z_events,
@@ -989,8 +1018,8 @@ def main() -> int:
                 p_meas=p_meas,
                 jump_prob=jump_prob,
                 jump_scale=jump_scale,
-                seed=args.seed + 77,
-                source_backend="lidmas_gkp_reference",
+                seed=_dataset_seed(args, 77),
+                source_backend="gkp_digitization_nearest_rounding",
                 round_sampler=gkp_ref_sampler,
                 emit_x_events=emit_x_events,
                 emit_z_events=emit_z_events,

@@ -8,8 +8,9 @@ std::vector<LatticeCoord> GetZDefects(const std::vector<int>& syndrome_sz, int d
     if (d < 2) {
         throw std::invalid_argument("GetZDefects requires d >= 2");
     }
-    const int f = d - 1;
-    if (static_cast<int>(syndrome_sz.size()) != f * f) {
+    // Plaquettes: width d, height d-1, index y*d + x (see SurfaceLattice).
+    const int f = d;
+    if (static_cast<int>(syndrome_sz.size()) != d * (d - 1)) {
         throw std::invalid_argument("GetZDefects syndrome size mismatch");
     }
 
@@ -26,15 +27,17 @@ std::vector<LatticeCoord> GetXDefects(const std::vector<int>& syndrome_sx, int d
     if (d < 1) {
         throw std::invalid_argument("GetXDefects requires d >= 1");
     }
-    if (static_cast<int>(syndrome_sx.size()) != d * d) {
+    // Stars: width d-1, height d, index y*(d-1) + x (see SurfaceLattice).
+    if (static_cast<int>(syndrome_sx.size()) != d * (d - 1)) {
         throw std::invalid_argument("GetXDefects syndrome size mismatch");
     }
+    const int w = d - 1;
 
     std::vector<LatticeCoord> out;
     out.reserve(syndrome_sx.size() / 4 + 1);
     for (int idx = 0; idx < static_cast<int>(syndrome_sx.size()); ++idx) {
         if ((syndrome_sx[idx] & 1) == 0) continue;
-        out.push_back(LatticeCoord{idx / d, idx % d});
+        out.push_back(LatticeCoord{idx / w, idx % w});
     }
     return out;
 }

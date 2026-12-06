@@ -1,4 +1,5 @@
 #include "surface/MWPMDecoder.h"
+#include "surface/CheckGraphDecoding.h"
 
 #include <algorithm>
 #include <cmath>
@@ -158,110 +159,37 @@ const char* MWPMDecoder::graphModeName(GraphMode mode) {
 }
 
 std::vector<int> MWPMDecoder::decode(const SurfaceSyndrome& syn) {
+    // Lattice-independent decoding: the matching graph is built directly from
+    // the check matrices (see surface/CheckGraphDecoding.h), so this decoder is
+    // correct for whatever planar layout SurfaceLattice provides.
     std::vector<int> corr(code_.n(), 0);
 
-    if (!syn.sz.empty()) {
-        const auto defects = defectsFromPlaquetteSyndrome(syn.sz);
-        std::vector<std::pair<int, int>> defect_pairs;
-        std::vector<std::pair<int, BoundarySide>> boundary_matches;
-        std::vector<int> partner;
+    auto makeCost = [this](const check_graph::Graph& g) -> check_graph::EdgeCost {
+        if (!weighted_mode_) return {};
+        const int boundary = g.m;
+        const WeightField* wf = weight_field_;
+        const double scale = weight_scale_;
+        return [wf, scale, boundary](int, int u, int v) -> long long {
+            const int vv = (v == boundary) ? u : v;  // self-edge = boundary convention
+            const double w = std::max(0.0, wf->edge_weight(u, vv));
+            return std::max<long long>(1, std::llround(scale * w));
+        };
+    };
 
-        if (!defects.empty()) {
-            if (graph_mode_ == GraphMode::SIMPLE) {
-                partner = solveMatchingSimple(defects, true);
-            } else {
-                partner = solveMatchingWithBoundary(defects, true);
-            }
-            const int k = static_cast<int>(defects.size());
-            for (int i = 0; i < k; ++i) {
-                const int j = partner[i];
-                if (j < 0) continue;
-                if (j < k) {
-                    if (i < j) {
-                        applyPlaquettePairPath(defects[i], defects[j], corr);
-                        defect_pairs.emplace_back(i, j);
-                    }
-                } else if (j == k + i) {
-                    BoundarySide side = BoundarySide::LEFT;
-                    applyPlaquetteBoundaryPath(defects[i], corr, &side);
-                    boundary_matches.emplace_back(i, side);
-                } else {
-                    std::ostringstream oss;
-                    oss << "MWPMDecoder invalid boundary mate mapping for Z-checks: "
-                        << "defect_id=" << i << " matched_to=" << j << " expected=" << (k + i);
-                    throw std::runtime_error(oss.str());
-                }
-            }
-        }
-
-        if (!syndromeMatches(code_.Hz(), corr, syn.sz)) {
-            const std::vector<int> got = code_.Hz().multiply(corr);
+    auto run = [&](const BinaryMatrix& H, const std::vector<int>& s, const char* label) {
+        if (s.empty()) return;
+        const check_graph::Graph g = check_graph::build(H);
+        const std::vector<int> part = check_graph::decodeMWPM(g, s, makeCost(g));
+        for (int i = 0; i < code_.n(); ++i) corr[i] ^= (part[i] & 1);
+        if (!syndromeMatches(H, part, s)) {
             std::ostringstream oss;
-            oss << "MWPMDecoder failed to reproduce Z-check syndrome"
-                << "\n" << "d=" << d_
-                << "\n" << "mwpm_graph=" << graphModeName(graph_mode_)
-                << "\n" << "syndrome_type=Z"
-                << "\n" << "defect_coords=" << defectsString(defects)
-                << "\n" << "matching_pairs_raw=" << matchingPairsRawString(partner, static_cast<int>(defects.size()))
-                << "\n" << "matched_defect_pairs=" << pairsString(defect_pairs, defects)
-                << "\n" << "boundary_matches=" << boundaryString(boundary_matches, defects)
-                << "\n" << "syndrome_in=" << syndromeString(syn.sz)
-                << "\n" << "syndrome_out=" << syndromeString(got);
+            oss << "MWPMDecoder failed to reproduce " << label << "-check syndrome (d=" << d_ << ")";
             throw std::runtime_error(oss.str());
         }
-    }
+    };
 
-    if (!syn.sx.empty()) {
-        const auto defects = defectsFromStarSyndrome(syn.sx);
-        std::vector<std::pair<int, int>> defect_pairs;
-        std::vector<std::pair<int, BoundarySide>> boundary_matches;
-        std::vector<int> partner;
-
-        if (!defects.empty()) {
-            if (graph_mode_ == GraphMode::SIMPLE) {
-                partner = solveMatchingSimple(defects, false);
-            } else {
-                partner = solveMatchingWithBoundary(defects, false);
-            }
-            const int k = static_cast<int>(defects.size());
-            for (int i = 0; i < k; ++i) {
-                const int j = partner[i];
-                if (j < 0) continue;
-                if (j < k) {
-                    if (i < j) {
-                        applyStarPairPath(defects[i], defects[j], corr);
-                        defect_pairs.emplace_back(i, j);
-                    }
-                } else if (j == k + i) {
-                    BoundarySide side = BoundarySide::LEFT;
-                    applyStarBoundaryPath(defects[i], corr, &side);
-                    boundary_matches.emplace_back(i, side);
-                } else {
-                    std::ostringstream oss;
-                    oss << "MWPMDecoder invalid boundary mate mapping for X-checks: "
-                        << "defect_id=" << i << " matched_to=" << j << " expected=" << (k + i);
-                    throw std::runtime_error(oss.str());
-                }
-            }
-        }
-
-        if (!syndromeMatches(code_.Hx(), corr, syn.sx)) {
-            const std::vector<int> got = code_.Hx().multiply(corr);
-            std::ostringstream oss;
-            oss << "MWPMDecoder failed to reproduce X-check syndrome"
-                << "\n" << "d=" << d_
-                << "\n" << "mwpm_graph=" << graphModeName(graph_mode_)
-                << "\n" << "syndrome_type=X"
-                << "\n" << "defect_coords=" << defectsString(defects)
-                << "\n" << "matching_pairs_raw=" << matchingPairsRawString(partner, static_cast<int>(defects.size()))
-                << "\n" << "matched_defect_pairs=" << pairsString(defect_pairs, defects)
-                << "\n" << "boundary_matches=" << boundaryString(boundary_matches, defects)
-                << "\n" << "syndrome_in=" << syndromeString(syn.sx)
-                << "\n" << "syndrome_out=" << syndromeString(got);
-            throw std::runtime_error(oss.str());
-        }
-    }
-
+    run(code_.Hz(), syn.sz, "Z");
+    run(code_.Hx(), syn.sx, "X");
     return corr;
 }
 

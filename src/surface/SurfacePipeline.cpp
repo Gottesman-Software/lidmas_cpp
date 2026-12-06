@@ -12,7 +12,7 @@ SyndromeGraph SurfacePipeline::buildSyndromeGraphFromSz(const std::vector<int>& 
     }
 
     const int d = code_.lattice().distance();
-    const int width = d - 1;
+    const int width = d;       // plaquettes: d wide, d-1 high
     const int height = d - 1;
     SyndromeGraph g(width, height);
 
@@ -31,12 +31,12 @@ SyndromeGraph SurfacePipeline::buildSyndromeGraphFromSx(const std::vector<int>& 
     }
 
     const int d = code_.lattice().distance();
-    SyndromeGraph g(d, d);
+    SyndromeGraph g(d - 1, d);  // stars: d-1 wide, d high
 
     for (int r = 0; r < static_cast<int>(sx.size()); ++r) {
         if ((sx[r] & 1) == 0) continue;
-        const int x = r % d;
-        const int y = r / d;
+        const int x = r % (d - 1);
+        const int y = r / (d - 1);
         g.addNode(x, y, 0);
     }
     return g;
