@@ -20,6 +20,7 @@
 #include <fstream>
 #include <iomanip>
 #include <iostream>
+#include <memory>
 #include <random>
 #include <sstream>
 #include <stdexcept>
@@ -156,6 +157,62 @@ struct Counts {
     long long fail = 0;
 };
 
+// Analog decoding reuses one matching graph per thread and rewrites its edge
+// weights in place for every shot, instead of building a new graph per shot.
+// The integer weights are computed exactly as pm::UserGraph does when it
+// builds a graph (scale by (NUM_DISTINCT_WEIGHTS - 1) / max weight unless all
+// weights are integral, round, double), so decoding results are identical to
+// rebuilding the graph. Each qubit is one edge (the planar code has no
+// parallel edges); its two half-edge weight slots are located once.
+class InPlaceWeights {
+   public:
+    InPlaceWeights(const SectorGraph& g, pm::Mwpm& mwpm) {
+        auto& nodes = mwpm.flooder.graph.nodes;
+        const size_t n = g.u.size();
+        slot_u_.resize(n);
+        slot_v_.assign(n, nullptr);
+        auto find = [&](size_t node, const pm::DetectorNode* target) -> pm::weight_int* {
+            auto& dn = nodes[node];
+            pm::weight_int* found = nullptr;
+            for (size_t i = 0; i < dn.neighbors.size(); ++i) {
+                if (dn.neighbors[i] == target) {
+                    if (found) throw std::logic_error("parallel edges are not supported");
+                    found = &dn.neighbor_weights[i];
+                }
+            }
+            if (!found) throw std::logic_error("edge not found in matching graph");
+            return found;
+        };
+        for (size_t q = 0; q < n; ++q) {
+            if (g.v[q] < 0) {
+                slot_u_[q] = find(g.u[q], nullptr);
+            } else {
+                slot_u_[q] = find(g.u[q], &nodes[g.v[q]]);
+                slot_v_[q] = find(g.v[q], &nodes[g.u[q]]);
+            }
+        }
+    }
+
+    void set(const std::vector<double>& w) {
+        double max_abs = 0.0;
+        bool integral = true;
+        for (double x : w) {
+            max_abs = std::max(max_abs, std::abs(x));
+            if (std::round(x) != x) integral = false;
+        }
+        const double c = integral ? 1.0 : static_cast<double>(pm::NUM_DISTINCT_WEIGHTS - 1) / max_abs;
+        for (size_t q = 0; q < w.size(); ++q) {
+            const auto wi = static_cast<pm::signed_weight_int>(std::round(w[q] * c)) * 2;
+            const auto wa = static_cast<pm::weight_int>(std::abs(wi));
+            *slot_u_[q] = wa;
+            if (slot_v_[q]) *slot_v_[q] = wa;
+        }
+    }
+
+   private:
+    std::vector<pm::weight_int*> slot_u_, slot_v_;
+};
+
 // Decode `shots` shots of one sector; returns failure count.
 long long runSector(const SectorGraph& g, int n, double sigma, bool analog, uint64_t seed,
                     int d, int point, int sector, long long shots, int threads) {
@@ -167,8 +224,12 @@ long long runSector(const SectorGraph& g, int n, double sigma, bool analog, uint
 #pragma omp parallel num_threads(threads) reduction(+ : fail)
 #endif
     {
-        pm::UserGraph hard_graph = makeGraph(g, uniform);
-        pm::Mwpm* hard_mwpm = analog ? nullptr : &hard_graph.get_mwpm();
+        // One matching graph per thread. For analog decoding its weights are
+        // overwritten per shot (InPlaceWeights); for hard decoding they stay uniform.
+        pm::UserGraph graph = makeGraph(g, uniform);
+        pm::Mwpm& mwpm = graph.get_mwpm();
+        std::unique_ptr<InPlaceWeights> inplace;
+        if (analog) inplace = std::make_unique<InPlaceWeights>(g, mwpm);
         std::vector<uint8_t> flip(n);
         std::vector<double> w(n);
         std::vector<uint8_t> syn(g.num_checks);
@@ -205,14 +266,9 @@ long long runSector(const SectorGraph& g, int n, double sigma, bool analog, uint
                     if (syn[c]) events.push_back(static_cast<uint64_t>(c));
                 int predicted = 0;
                 if (!events.empty()) {
-                    if (analog) {
-                        pm::UserGraph ug = makeGraph(g, w);
-                        auto res = pm::decode_detection_events_for_up_to_64_observables(ug.get_mwpm(), events);
-                        predicted = static_cast<int>(res.obs_mask & 1ULL);
-                    } else {
-                        auto res = pm::decode_detection_events_for_up_to_64_observables(*hard_mwpm, events);
-                        predicted = static_cast<int>(res.obs_mask & 1ULL);
-                    }
+                    if (analog) inplace->set(w);
+                    auto res = pm::decode_detection_events_for_up_to_64_observables(mwpm, events);
+                    predicted = static_cast<int>(res.obs_mask & 1ULL);
                 }
                 if (predicted != actual) ++fail;
             }

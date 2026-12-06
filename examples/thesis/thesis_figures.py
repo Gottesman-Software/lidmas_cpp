@@ -7,7 +7,8 @@ Writes:
   surface_gkp_graph.pdf   Ch7  planar surface-GKP layout (d=5) and the X-sector matching graph
   llm4qec_loop.pdf        Ch9  the propose-verify loop
   phenom_threshold.pdf    Ch11 phenomenological threshold sweeps (needs RESULTS_DIR/thesis_tolerance)
-  thread_scaling.pdf      Ch8  speedup vs threads (RESULTS_DIR/thesis_gkp_validation/cpp_thread_scaling.csv)
+  thread_scaling.pdf      Ch8  speedup vs threads (RESULTS_DIR/thesis_gkp_validation/cpp_thread_scaling.csv,
+                               plus cpp_thread_scaling_inplace.csv: analog with in-place weights, median of reps)
 """
 from __future__ import annotations
 
@@ -283,7 +284,7 @@ def phenom_threshold(out: Path, root: Path) -> None:
     plt.close(fig)
 
 
-def thread_scaling(out: Path, path: Path) -> None:
+def thread_scaling(out: Path, path: Path, inplace: Path | None = None) -> None:
     rows = list(csv.DictReader(path.open()))
 
     def series(dec):
@@ -295,7 +296,15 @@ def thread_scaling(out: Path, path: Path) -> None:
     fig, ax = plt.subplots(figsize=(4.4, 3.2))
     ax.plot(t, t, ":", color=GREY, lw=1, label="ideal")
     ax.plot(t, hard[0] / hard, "o-", ms=4, label="hard decoding")
-    ax.plot(t, analog[0] / analog, "s-", ms=4, label="analog decoding")
+    ax.plot(t, analog[0] / analog, "s-", ms=4,
+            label="analog, graph rebuilt per shot" if inplace else "analog decoding")
+    if inplace is not None and inplace.exists():
+        reps: dict[int, list[float]] = {}
+        for r in csv.DictReader(inplace.open()):
+            reps.setdefault(int(r["threads"]), []).append(float(r["seconds"]))
+        ti = np.array(sorted(reps))
+        med = np.array([np.median(reps[k]) for k in ti])
+        ax.plot(ti, med[0] / med, "^-", ms=4, label="analog, in-place weights")
     ax.axvspan(20, 28, color="#dddddd", alpha=0.5, lw=0)
     ax.text(24, 2.0, "efficiency\ncores", ha="center", fontsize=7, color=GREY)
     ax.set_xlabel("threads")
@@ -315,7 +324,9 @@ def main(out: Path, results: Path | None) -> int:
     surface_graph(out / "surface_gkp_graph.pdf")
     llm_loop(out / "llm4qec_loop.pdf")
     if results is not None:
-        thread_scaling(out / "thread_scaling.pdf", results / "thesis_gkp_validation" / "cpp_thread_scaling.csv")
+        val = results / "thesis_gkp_validation"
+        thread_scaling(out / "thread_scaling.pdf", val / "cpp_thread_scaling.csv",
+                       val / "cpp_thread_scaling_inplace.csv")
         phenom_threshold(out / "phenom_threshold.pdf", results / "thesis_tolerance")
     return 0
 
