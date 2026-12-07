@@ -1,0 +1,47 @@
+{
+ "note": "Predictions of the circuit-budget fits, recorded before running direct-circuit-analog-d21 and direct-circuit-hard-d21 (C++ engine). Per-sector p_L pooled over X and Z.",
+ "recorded": "2026-12-07T12:42:52",
+ "d": 21,
+ "campaigns": {
+  "direct-circuit-analog-d21": {
+   "fit": "results/thesis_circuit/budget/circuit_fits.json#circuit-budget-analog",
+   "campaign_hash_fit": "37089fd734ef96db10917bbbefee3b0d0c87b5ae74830e9860a6cbadb7a58279",
+   "pred": {
+    "0.17": 2.1511110525210793e-06,
+    "0.174": 1.8325041934744436e-05
+   },
+   "pred_delta0": {
+    "0.17": 2.464020083082633e-06,
+    "0.174": 1.940113631589207e-05
+   },
+   "pred_d7": {
+    "0.17": 1.2137432584188954e-06,
+    "0.174": 1.204819077240674e-05
+   },
+   "pred_low": {
+    "0.17": 2.1815495846858994e-06,
+    "0.174": 1.749724078787868e-05
+   }
+  },
+  "direct-circuit-hard-d21": {
+   "fit": "results/thesis_circuit/budget/circuit_fits.json#circuit-budget-hard",
+   "campaign_hash_fit": "ad198d953d54f5e65f0bc32a1d7b55031457b3c831793aa5346a321791530c99",
+   "pred": {
+    "0.145": 1.67209503147519e-06,
+    "0.148": 8.439382453822193e-06
+   },
+   "pred_delta0": {
+    "0.145": 1.2629683111829245e-06,
+    "0.148": 6.924553842363503e-06
+   },
+   "pred_d7": {
+    "0.145": 1.0935250353245636e-06,
+    "0.148": 5.687027955500089e-06
+   },
+   "pred_low": {
+    "0.145": 1.5707922570710165e-06,
+    "0.148": 7.759779890852754e-06
+   }
+  }
+ }
+}

@@ -63,6 +63,16 @@ def test_circuit_campaign_compiles_to_reference_circuit_engine():
     assert all(p["sigma_circuit"] == 0.0 for p in plan["points"])
 
 
+def test_circuit_campaign_compiles_to_cpp_engine():
+    c = _circuit_campaign()
+    c["execution"]["engine"] = "cpp"
+    assert validate(c).ok
+    plan = compile_plan(c, cpp_binary="lidmas_gkp")
+    cmd = plan["command"]
+    assert cmd[:2] == ["lidmas_gkp", "--noise=circuit_level"]
+    assert "--sigma-gkp=0.184,0.187,0.19,0.193,0.196" in cmd and "--decoder=analog" in cmd
+
+
 def test_squeezing_loss_maps_loss_to_circuit_noise():
     c = _circuit_campaign()
     c["physics"] = {"parameterization": "squeezing_loss",
@@ -77,7 +87,6 @@ def test_squeezing_loss_maps_loss_to_circuit_noise():
 @pytest.mark.parametrize("mutate,needle", [
     (lambda c: c["program"].update(code="planar_surface"), "rotated surface code"),
     (lambda c: c["program"].update(distances=[7, 8]), "odd distances"),
-    (lambda c: c["execution"].update(engine="cpp"), "reference engine only"),
     (lambda c: c["physics"].update(sigma_circuit=1.5), "sigma_circuit"),
     (lambda c: c["program"].update(noise_model="code_capacity"), "rotated_surface is only"),
     (lambda c: c.update(ir_version="0.1"), "requires ir_version 0.2"),

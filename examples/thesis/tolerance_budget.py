@@ -22,6 +22,11 @@ eta (campaigns PHENOM_LOSS), the data width sigma_data = sqrt(sigma(s)^2 +
 squeezing s, so each campaign is a one-parameter family in sigma_data. The
 same ansatz is fitted to it with p(sigma_data), and the required squeezing
 follows from sigma(s)^2 = sigma_data_req^2 - (1-eta)/eta.
+Conversely, campaigns at fixed squeezing s that sweep eta (PHENOM_SQUEEZE, C++
+engine) give the admissible loss at that squeezing: the ansatz is fitted in
+sigma_data along the sweep and (1-eta)/eta = sigma_data_req^2 - sigma(s)^2.
+For code capacity the admissible loss follows from the same rule with the
+eta = 1 fit.
 
 Usage: python examples/thesis/tolerance_budget.py RESULTS_DIR OUT_DIR
 """
@@ -50,6 +55,7 @@ CAMPAIGNS = {
     "budget-phenom": "Phenomenological, hard",
 }
 PHENOM_LOSS = {"budget-phenom-eta99": 0.99, "budget-phenom-eta95": 0.95}
+PHENOM_SQUEEZE = {"budget-phenom-s10": 10.0, "budget-phenom-s12": 12.0}
 
 
 def load(path: Path):
@@ -114,6 +120,12 @@ def db_required_with_loss(sigma_req, eta):
     return db_from_sigma(math.sqrt(rem)) if rem > 0 else float("nan")
 
 
+def admissible_loss(sigma_data_req, s_db):
+    """Largest loss 1 - eta with sigma(s)^2 + (1-eta)/eta <= sigma_data_req^2 (nan if none)."""
+    var = sigma_data_req ** 2 - 10 ** (-s_db / 10) / 2
+    return 1.0 - 1.0 / (1.0 + var) if var > 0 else float("nan")
+
+
 def min_distance(f, sigma, target, dmax=101):
     for d in range(3, dmax + 1, 2):
         if predict(f, sigma, d) <= math.log10(target):
@@ -149,6 +161,29 @@ def main(results: Path, out: Path) -> int:
         if man.exists():
             loss_fits[name]["campaign_hash"] = json.loads(man.read_text()).get("campaign_hash")
 
+    sq_fits = {}
+    for name, s_db in PHENOM_SQUEEZE.items():
+        p = results / f"{name}.csv"
+        if not p.exists():
+            continue
+        dl = load(p)
+        sq_fits[name] = fit(*dl)
+        sq_fits[name]["alt"] = fit(*dl, offset=False)
+        sq_fits[name]["squeezing_db"] = s_db
+        man = results / f"{name}.json"
+        if man.exists():
+            sq_fits[name]["campaign_hash"] = json.loads(man.read_text()).get("campaign_hash")
+
+    def loss_at(name, f, s_db, d, t, alt=False):
+        if name != "budget-phenom":
+            g = f["alt"] if alt else f
+            return admissible_loss(sigma_required(g, d, t), s_db)
+        for h in sq_fits.values():
+            if h["squeezing_db"] == s_db:
+                g = h["alt"] if alt else h
+                return admissible_loss(sigma_required(g, d, t), s_db)
+        return float("nan")
+
     def phenom_loss_db(eta, d, t, alt=False):
         for f in loss_fits.values():
             if f["eta"] == eta:
@@ -174,7 +209,11 @@ def main(results: Path, out: Path) -> int:
                                    db_sys_eta099=float("nan") if name != "budget-phenom"
                                    else abs(phenom_loss_db(0.99, d, t) - phenom_loss_db(0.99, d, t, True)),
                                    db_sys_eta095=float("nan") if name != "budget-phenom"
-                                   else abs(phenom_loss_db(0.95, d, t) - phenom_loss_db(0.95, d, t, True))))
+                                   else abs(phenom_loss_db(0.95, d, t) - phenom_loss_db(0.95, d, t, True)),
+                                   loss_at_10db=loss_at(name, f, 10.0, d, t),
+                                   loss_at_10db_alt=loss_at(name, f, 10.0, d, t, True),
+                                   loss_at_12db=loss_at(name, f, 12.0, d, t),
+                                   loss_at_12db_alt=loss_at(name, f, 12.0, d, t, True)))
     with (out / "tolerance_budget.csv").open("w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=list(budget[0]))
         w.writeheader()
@@ -188,7 +227,8 @@ def main(results: Path, out: Path) -> int:
                                  d_min=min_distance(f, sg, t), d_min_alt=min_distance(f["alt"], sg, t),
                                  sigma_in_data=f["sigma_min"] <= sg <= f["sigma_max"]))
     (out / "tolerance_fits.json").write_text(
-        json.dumps(dict(fits=fits, phenom_loss_fits=loss_fits, min_distance=mind), indent=2))
+        json.dumps(dict(fits=fits, phenom_loss_fits=loss_fits, phenom_squeeze_fits=sq_fits,
+                        min_distance=mind), indent=2))
 
     import matplotlib
     matplotlib.use("Agg")
@@ -234,7 +274,7 @@ def main(results: Path, out: Path) -> int:
         ax.grid(alpha=0.3)
     fig.tight_layout()
     fig.savefig(out / "tolerance_map.pdf")
-    for name, f in list(fits.items()) + list(loss_fits.items()):
+    for name, f in list(fits.items()) + list(loss_fits.items()) + list(sq_fits.items()):
         a = f["alt"]
         print(f"{name}: p*={f['p_star']:.4g} (sigma*={f['sigma_star']:.4f}), gamma={f['gamma']:.3f}, "
               f"delta={f['delta']:.3f}, C={10**f['logC']:.3g}, chi2/dof={f['chi2']:.1f}/{f['dof']}, "

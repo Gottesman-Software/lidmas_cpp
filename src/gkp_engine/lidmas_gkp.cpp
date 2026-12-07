@@ -1,5 +1,8 @@
 // lidmas_gkp: surface-GKP threshold engine with exact sparse-blossom MWPM.
 //
+// Noise models: code capacity (this file), phenomenological (gkp_phenom.cpp),
+// circuit level (gkp_circuit.cpp), selected with --noise.
+//
 // Code-capacity model: i.i.d. Gaussian shifts N(0, sigma^2) on each data mode
 // of a planar surface code [[d^2+(d-1)^2, 1, d]], ideal GKP syndrome, decoded
 // in both X and Z sectors with PyMatching's sparse blossom (exact MWPM).
@@ -31,80 +34,16 @@
 #include <omp.h>
 #endif
 
-#include "pymatching/sparse_blossom/driver/mwpm_decoding.h"
-#include "pymatching/sparse_blossom/driver/user_graph.h"
+#include "gkp_common.h"
+#include "gkp_planar.h"
 
 namespace {
 
-constexpr double kPi = 3.14159265358979323846;
-const double kSqrtPi = std::sqrt(kPi);
+using namespace lidmas_gkp;
+
 constexpr int kBlock = 1024;
 constexpr pm::weight_int kDistinctWeights = 1 << 14;
 
-// ---------------------------------------------------------------------------
-// Planar surface code: rough left/right, smooth top/bottom.
-// Each data qubit is an edge between at most two checks of a given type;
-// a qubit touching one check is a boundary edge of that sector's graph.
-// ---------------------------------------------------------------------------
-struct SectorGraph {
-    int num_checks = 0;
-    std::vector<int> u, v;          // checks touched by qubit q (v = -1: boundary)
-    std::vector<uint8_t> logical;   // 1 if q is in the test logical's support
-};
-
-struct PlanarCode {
-    int d = 0;
-    int n = 0;
-    SectorGraph x_errors;  // decoded with Z plaquettes; test vs logical Z (row)
-    SectorGraph z_errors;  // decoded with X stars;      test vs logical X (column)
-};
-
-PlanarCode buildPlanarCode(int d) {
-    if (d < 2) throw std::invalid_argument("d must be >= 2");
-    PlanarCode c;
-    c.d = d;
-    c.n = d * d + (d - 1) * (d - 1);
-    auto h = [d](int j, int y) { return y * d + j; };
-    auto v = [d](int x, int y) { return d * d + y * (d - 1) + x; };
-
-    auto fill = [&](SectorGraph& g, const std::vector<std::vector<int>>& checks) {
-        g.num_checks = static_cast<int>(checks.size());
-        g.u.assign(c.n, -1);
-        g.v.assign(c.n, -1);
-        for (int ci = 0; ci < g.num_checks; ++ci) {
-            for (int q : checks[ci]) {
-                if (g.u[q] < 0) g.u[q] = ci;
-                else if (g.v[q] < 0) g.v[q] = ci;
-                else throw std::logic_error("qubit in more than two checks");
-            }
-        }
-        for (int q = 0; q < c.n; ++q)
-            if (g.u[q] < 0) throw std::logic_error("qubit in no check");
-    };
-
-    std::vector<std::vector<int>> stars, plaqs;
-    for (int y = 0; y < d; ++y)
-        for (int x = 0; x < d - 1; ++x) {
-            std::vector<int> s = {h(x, y), h(x + 1, y)};
-            if (y >= 1) s.push_back(v(x, y - 1));
-            if (y <= d - 2) s.push_back(v(x, y));
-            stars.push_back(s);
-        }
-    for (int y = 0; y < d - 1; ++y)
-        for (int j = 0; j < d; ++j) {
-            std::vector<int> p = {h(j, y), h(j, y + 1)};
-            if (j >= 1) p.push_back(v(j - 1, y));
-            if (j <= d - 2) p.push_back(v(j, y));
-            plaqs.push_back(p);
-        }
-    fill(c.x_errors, plaqs);
-    fill(c.z_errors, stars);
-    c.x_errors.logical.assign(c.n, 0);
-    c.z_errors.logical.assign(c.n, 0);
-    for (int j = 0; j < d; ++j) c.x_errors.logical[h(j, 0)] = 1;  // logical Z: row
-    for (int y = 0; y < d; ++y) c.z_errors.logical[h(0, y)] = 1;  // logical X: column
-    return c;
-}
 
 pm::UserGraph makeGraph(const SectorGraph& g, const std::vector<double>& w) {
     pm::UserGraph ug(static_cast<size_t>(g.num_checks), 1);
@@ -137,20 +76,6 @@ double flipProbability(double r, double sigma) {
     return num / den;
 }
 
-uint64_t splitmix64(uint64_t x) {
-    x += 0x9E3779B97F4A7C15ULL;
-    x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ULL;
-    x = (x ^ (x >> 27)) * 0x94D049BB133111EBULL;
-    return x ^ (x >> 31);
-}
-
-uint64_t blockSeed(uint64_t seed, int d, int point, long long block, int sector) {
-    uint64_t s = splitmix64(seed);
-    s = splitmix64(s ^ static_cast<uint64_t>(d));
-    s = splitmix64(s ^ static_cast<uint64_t>(point));
-    s = splitmix64(s ^ static_cast<uint64_t>(block));
-    return splitmix64(s ^ static_cast<uint64_t>(sector));
-}
 
 struct Counts {
     long long shots = 0;
@@ -277,53 +202,29 @@ long long runSector(const SectorGraph& g, int n, double sigma, bool analog, uint
     return fail;
 }
 
-std::vector<double> parseRange(const std::string& t) {
-    std::vector<double> out;
-    if (t.find(':') != std::string::npos) {
-        double a, b, s;
-        char c1, c2;
-        std::istringstream is(t);
-        is >> a >> c1 >> b >> c2 >> s;
-        const int k = static_cast<int>(std::llround((b - a) / s));
-        for (int i = 0; i <= k; ++i) out.push_back(a + i * s);
-    } else {
-        std::istringstream is(t);
-        std::string tok;
-        while (std::getline(is, tok, ',')) out.push_back(std::stod(tok));
-    }
-    return out;
-}
-
-std::string argValue(int argc, char** argv, const std::string& key, const std::string& def) {
-    const std::string pre = "--" + key + "=";
-    for (int i = 1; i < argc; ++i) {
-        std::string a = argv[i];
-        if (a.rfind(pre, 0) == 0) return a.substr(pre.size());
-    }
-    return def;
-}
-
-void wilson(long long k, long long n, double& lo, double& hi) {
-    const double z = 1.959963984540054;
-    const double p = static_cast<double>(k) / n;
-    const double den = 1 + z * z / n;
-    const double c = (p + z * z / (2.0 * n)) / den;
-    const double hw = z * std::sqrt(p * (1 - p) / n + z * z / (4.0 * n * n)) / den;
-    lo = std::max(0.0, c - hw);
-    hi = std::min(1.0, c + hw);
-}
 
 }  // namespace
 
 int main(int argc, char** argv) {
     for (int i = 1; i < argc; ++i) {
         if (std::string(argv[i]) == "--help") {
-            std::cout << "lidmas_gkp --d=5,7,9 (--sigma=a:b:step | --db=a:b:step) --shots=N\n"
-                         "           [--decoder=hard|analog] [--seed=S] [--threads=T] --out=file.csv\n";
+            std::cout
+                << "lidmas_gkp [--noise=code_capacity] --d=5,7,9 (--sigma=a:b:step | --db=a:b:step) --shots=N\n"
+                   "           [--decoder=hard|analog] [--seed=S] [--threads=T] --out=file.csv\n"
+                   "lidmas_gkp --noise=phenomenological --d=... --sigma=... [--sigma-meas=...] [--rounds=R]\n"
+                   "           --shots=N [--seed=S] [--threads=T] --out=file.csv\n"
+                   "lidmas_gkp --noise=circuit_level --d=... --sigma-gkp=... [--sigma=c|same|list] --shots=N\n"
+                   "           [--decoder=analog|hard] [--weights=llr|neglog] [--seed=S] [--threads=T]\n"
+                   "           [--block=B] [--widths-out=file.csv] --out=file.csv\n"
+                   "lidmas_gkp --noise=circuit_level --check-decode=in.txt --out=pred.txt\n";
             return 0;
         }
     }
+    const std::string noise = argValue(argc, argv, "noise", "code_capacity");
     try {
+        if (noise == "phenomenological") return runPhenomenological(argc, argv);
+        if (noise == "circuit_level") return runCircuitLevel(argc, argv);
+        if (noise != "code_capacity") throw std::invalid_argument("unknown --noise=" + noise);
         std::vector<int> ds;
         for (double x : parseRange(argValue(argc, argv, "d", "5,7,9"))) ds.push_back(static_cast<int>(x));
         std::vector<double> sigmas;

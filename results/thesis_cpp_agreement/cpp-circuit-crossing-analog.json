@@ -1,0 +1,60 @@
+{
+  "tool": "lidmas_gkp",
+  "noise": "circuit_level",
+  "model": "circuit-level surface-GKP (Noh & Chamberland 2020, App. B)",
+  "decoder": "analog",
+  "weights": "log((1-p)/p), exact widths from covariance propagation",
+  "order": "br_tl",
+  "shots": 100000,
+  "seed": 172,
+  "threads": 20,
+  "block_size": 256,
+  "matching": "PyMatching sparse blossom (C++)",
+  "wall_seconds": 32.0166,
+  "conventions": "vacuum variance 1/2; s_dB=-10log10(2 sigma_gkp^2)",
+  "campaign": {
+    "ir_version": "0.2",
+    "name": "cpp-circuit-crossing-analog",
+    "program": {
+      "code": "rotated_surface",
+      "distances": [
+        7,
+        9,
+        11,
+        13
+      ],
+      "noise_model": "circuit_level",
+      "sectors": [
+        "X",
+        "Z"
+      ]
+    },
+    "physics": {
+      "parameterization": "sigma",
+      "range": [
+        0.184,
+        0.196,
+        0.003
+      ],
+      "sigma_circuit": 0,
+      "conventions": "vac1/2;sdb=-10log10(D2);s2=D2/2"
+    },
+    "decoder": {
+      "name": "mwpm",
+      "mode": "analog",
+      "prior": "matched"
+    },
+    "execution": {
+      "engine": "cpp",
+      "shots": 100000,
+      "seed": 172,
+      "threads": 20,
+      "tier": "T2"
+    },
+    "record": {
+      "out_dir": "results/thesis_cpp_agreement"
+    }
+  },
+  "campaign_hash": "4d8de2ae778ed41cf0ab094e0ea336f5aaaee335016325e43ee70b8eb29a6a52",
+  "ir_version": "0.2"
+}
