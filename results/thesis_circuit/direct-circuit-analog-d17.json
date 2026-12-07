@@ -1,0 +1,72 @@
+{
+  "tool": "lidmas.gkp_circuit",
+  "model": "circuit-level surface-GKP (Noh & Chamberland 2020, App. B)",
+  "decoder": "analog",
+  "weights": "log((1-p)/p), widths from linear calibration pass",
+  "order": "br_tl",
+  "shots": 800000,
+  "block": 50000,
+  "seed": 89,
+  "workers": 20,
+  "wall_seconds": 1260.621,
+  "argv": [
+    "--d",
+    "17",
+    "--sigma-gkp",
+    "0.17,0.175",
+    "--sigma",
+    "0,0",
+    "--shots",
+    "800000",
+    "--decoder",
+    "analog",
+    "--seed",
+    "89",
+    "--workers",
+    "20",
+    "--out",
+    "results/thesis_circuit/direct-circuit-analog-d17.csv"
+  ],
+  "conventions": "vacuum variance 1/2; s_dB=-10log10(2 sigma_gkp^2)",
+  "campaign": {
+    "ir_version": "0.2",
+    "name": "direct-circuit-analog-d17",
+    "program": {
+      "code": "rotated_surface",
+      "distances": [
+        17
+      ],
+      "noise_model": "circuit_level",
+      "sectors": [
+        "X",
+        "Z"
+      ]
+    },
+    "physics": {
+      "parameterization": "sigma",
+      "values": [
+        0.17,
+        0.175
+      ],
+      "sigma_circuit": 0,
+      "conventions": "vac1/2;sdb=-10log10(D2);s2=D2/2"
+    },
+    "decoder": {
+      "name": "mwpm",
+      "mode": "analog",
+      "prior": "matched"
+    },
+    "execution": {
+      "engine": "reference",
+      "shots": 800000,
+      "seed": 89,
+      "threads": 20,
+      "tier": "T2"
+    },
+    "record": {
+      "out_dir": "results/thesis_circuit"
+    }
+  },
+  "campaign_hash": "233be454c2a5b99febe085e2635ec9bb0d6aef87625f91db1b11bc727b2e21a9",
+  "ir_version": "0.2"
+}

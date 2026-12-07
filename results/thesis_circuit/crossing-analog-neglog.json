@@ -1,0 +1,31 @@
+{
+ "tool": "lidmas.gkp_circuit",
+ "model": "circuit-level surface-GKP (Noh & Chamberland 2020, App. B)",
+ "decoder": "analog",
+ "weights": "-log p, widths from linear calibration pass",
+ "order": "br_tl",
+ "shots": 100000,
+ "block": 50000,
+ "seed": 72,
+ "workers": 20,
+ "wall_seconds": 230.549,
+ "argv": [
+  "--d",
+  "9,11,13",
+  "--sigma-gkp",
+  "0.19:0.196:0.003",
+  "--shots",
+  "100000",
+  "--decoder",
+  "analog",
+  "--weights",
+  "neglog",
+  "--seed",
+  "72",
+  "--workers",
+  "20",
+  "--out",
+  "results/thesis_circuit/crossing-analog-neglog.csv"
+ ],
+ "conventions": "vacuum variance 1/2; s_dB=-10log10(2 sigma_gkp^2)"
+}

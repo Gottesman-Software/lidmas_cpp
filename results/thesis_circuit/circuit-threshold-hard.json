@@ -1,0 +1,77 @@
+{
+  "tool": "lidmas.gkp_circuit",
+  "model": "circuit-level surface-GKP (Noh & Chamberland 2020, App. B)",
+  "decoder": "hard",
+  "weights": "log((1-p)/p), widths from linear calibration pass",
+  "order": "br_tl",
+  "shots": 40000,
+  "block": 50000,
+  "seed": 71,
+  "workers": 20,
+  "wall_seconds": 47.034,
+  "argv": [
+    "--d",
+    "3,5,7,9,11",
+    "--sigma-gkp",
+    "0.16,0.17,0.18,0.19,0.2,0.21,0.22",
+    "--sigma",
+    "0,0,0,0,0,0,0",
+    "--shots",
+    "40000",
+    "--decoder",
+    "hard",
+    "--seed",
+    "71",
+    "--workers",
+    "20",
+    "--out",
+    "results/thesis_circuit/circuit-threshold-hard.csv"
+  ],
+  "conventions": "vacuum variance 1/2; s_dB=-10log10(2 sigma_gkp^2)",
+  "campaign": {
+    "ir_version": "0.2",
+    "name": "circuit-threshold-hard",
+    "program": {
+      "code": "rotated_surface",
+      "distances": [
+        3,
+        5,
+        7,
+        9,
+        11
+      ],
+      "noise_model": "circuit_level",
+      "sectors": [
+        "X",
+        "Z"
+      ]
+    },
+    "physics": {
+      "parameterization": "sigma",
+      "range": [
+        0.16,
+        0.22,
+        0.01
+      ],
+      "sigma_circuit": 0,
+      "conventions": "vac1/2;sdb=-10log10(D2);s2=D2/2"
+    },
+    "decoder": {
+      "name": "mwpm",
+      "mode": "hard",
+      "prior": "matched"
+    },
+    "execution": {
+      "engine": "reference",
+      "shots": 40000,
+      "seed": 71,
+      "threads": 20,
+      "tier": "T2"
+    },
+    "record": {
+      "out_dir": "results/thesis_circuit"
+    }
+  },
+  "campaign_hash": "b5a0ab257a01f73a8b810d6132a298ce0932a1ffdda0809ccd1c588856abfcde",
+  "ir_version": "0.2"
+}

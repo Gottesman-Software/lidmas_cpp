@@ -7,6 +7,7 @@ Writes:
   surface_gkp_graph.pdf   Ch7  planar surface-GKP layout (d=5) and the X-sector matching graph
   llm4qec_loop.pdf        Ch9  the propose-verify loop
   phenom_threshold.pdf    Ch11 phenomenological threshold sweeps (needs RESULTS_DIR/thesis_tolerance)
+  circuit_threshold.pdf   Ch6  circuit-level thresholds (RESULTS_DIR/thesis_circuit/circuit-threshold-*.csv)
   thread_scaling.pdf      Ch8  speedup vs threads (RESULTS_DIR/thesis_gkp_validation/cpp_thread_scaling.csv,
                                plus cpp_thread_scaling_inplace.csv: analog with in-place weights, median of reps)
 """
@@ -284,6 +285,34 @@ def phenom_threshold(out: Path, root: Path) -> None:
     plt.close(fig)
 
 
+def circuit_threshold(out: Path, folder: Path) -> None:
+    fig, axes = plt.subplots(1, 2, figsize=(8.4, 3.3), sharey=True)
+    for ax, dec, ref in zip(axes, ("analog", "hard"), (0.194, None)):
+        path = folder / f"circuit-threshold-{dec}.csv"
+        if not path.exists():
+            continue
+        rows = list(csv.DictReader(path.open()))
+        for i, d in enumerate(sorted({int(r["d"]) for r in rows})):
+            rs = sorted((r for r in rows if int(r["d"]) == d), key=lambda r: float(r["sigma_gkp"]))
+            x = np.array([float(r["sigma_gkp"]) for r in rs])
+            y = np.array([float(r["ler_mean"]) for r in rs])
+            lo = np.array([float(r["ler_lo"]) for r in rs])
+            hi = np.array([float(r["ler_hi"]) for r in rs])
+            ax.errorbar(x, y, yerr=[y - lo, hi - y], fmt="o-", ms=3, lw=0.9, label=f"d={d}")
+        if ref:
+            ax.axvline(ref, ls="--", color=GREY, lw=0.8)
+            ax.text(ref + 0.001, 2e-4, "Noh and\nChamberland", fontsize=6.5, color=GREY)
+        ax.set_yscale("log")
+        ax.set_xlabel(r"$\sigma_{\mathrm{gkp}}$")
+        ax.set_title(f"{dec} decoding", fontsize=9)
+        ax.grid(alpha=0.3, which="both")
+    axes[0].set_ylabel(r"$p_L$ per sector")
+    axes[0].legend(fontsize=7, loc="lower right")
+    fig.tight_layout()
+    fig.savefig(out)
+    plt.close(fig)
+
+
 def thread_scaling(out: Path, path: Path, inplace: Path | None = None) -> None:
     rows = list(csv.DictReader(path.open()))
 
@@ -328,6 +357,7 @@ def main(out: Path, results: Path | None) -> int:
         thread_scaling(out / "thread_scaling.pdf", val / "cpp_thread_scaling.csv",
                        val / "cpp_thread_scaling_inplace.csv")
         phenom_threshold(out / "phenom_threshold.pdf", results / "thesis_tolerance")
+        circuit_threshold(out / "circuit_threshold.pdf", results / "thesis_circuit")
     return 0
 
 

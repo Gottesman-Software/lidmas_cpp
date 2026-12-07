@@ -1,0 +1,83 @@
+{
+  "tool": "lidmas.gkp_circuit",
+  "model": "circuit-level surface-GKP (Noh & Chamberland 2020, App. B)",
+  "decoder": "analog",
+  "weights": "log((1-p)/p), widths from linear calibration pass",
+  "order": "br_tl",
+  "shots": 200000,
+  "block": 50000,
+  "seed": 85,
+  "workers": 20,
+  "wall_seconds": 808.71,
+  "argv": [
+    "--d",
+    "5,7,9,11,13",
+    "--sigma-gkp",
+    "0.1676814428,0.1583014898,0.1494462432,0.1410863513,0.1331941045",
+    "--sigma",
+    "0.03163859986,0.03163859986,0.03163859986,0.03163859986,0.03163859986",
+    "--shots",
+    "200000",
+    "--decoder",
+    "analog",
+    "--seed",
+    "85",
+    "--workers",
+    "20",
+    "--out",
+    "results/thesis_circuit/circuit-budget-analog-eta999.csv"
+  ],
+  "conventions": "vacuum variance 1/2; s_dB=-10log10(2 sigma_gkp^2)",
+  "campaign": {
+    "ir_version": "0.2",
+    "name": "circuit-budget-analog-eta999",
+    "program": {
+      "code": "rotated_surface",
+      "distances": [
+        5,
+        7,
+        9,
+        11,
+        13
+      ],
+      "noise_model": "circuit_level",
+      "sectors": [
+        "X",
+        "Z"
+      ]
+    },
+    "physics": {
+      "parameterization": "squeezing_loss",
+      "grid": {
+        "squeezing_db": {
+          "range": [
+            12.5,
+            14.5,
+            0.5
+          ]
+        },
+        "eta": [
+          0.999
+        ]
+      },
+      "conventions": "vac1/2;sdb=-10log10(D2);s2=D2/2"
+    },
+    "decoder": {
+      "name": "mwpm",
+      "mode": "analog",
+      "prior": "matched"
+    },
+    "execution": {
+      "engine": "reference",
+      "shots": 200000,
+      "seed": 85,
+      "threads": 20,
+      "tier": "T2"
+    },
+    "record": {
+      "out_dir": "results/thesis_circuit"
+    }
+  },
+  "campaign_hash": "c90830e947bb461f22de5d663867337ba859791f2277cbc24ee3c65b718ed8fc",
+  "ir_version": "0.2"
+}

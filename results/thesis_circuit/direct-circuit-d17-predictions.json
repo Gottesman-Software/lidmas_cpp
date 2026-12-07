@@ -1,0 +1,22 @@
+{
+ "note": "Predictions of the circuit-budget-analog fit, recorded before running direct-circuit-analog-d17. Per-sector p_L pooled over X and Z.",
+ "fit": "results/thesis_circuit/budget/circuit_fits.json#circuit-budget-analog",
+ "campaign_hash_fit": "37089fd734ef96db10917bbbefee3b0d0c87b5ae74830e9860a6cbadb7a58279",
+ "d": 17,
+ "pred": {
+  "0.17": 1.2121728636715962e-05,
+  "0.175": 0.0001054760720724646
+ },
+ "pred_delta0": {
+  "0.17": 1.3391172387445877e-05,
+  "0.175": 0.00010857356055553663
+ },
+ "pred_d7": {
+  "0.17": 8.249005652845196e-06,
+  "0.175": 8.210863590001715e-05
+ },
+ "pred_low": {
+  "0.17": 1.2262705878148846e-05,
+  "0.175": 0.00010090108943004983
+ }
+}
