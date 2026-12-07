@@ -23,26 +23,13 @@
 #endif
 
 #include "gkp_common.h"
+#include "gkp_decoders.h"
 #include "gkp_planar.h"
 
 namespace lidmas_gkp {
 namespace {
 
 constexpr int kPhenomBlock = 4096;
-
-EdgeList phenomGraph(const SectorGraph& g, int rounds) {
-    EdgeList e;
-    const int m = g.num_checks;
-    const int layers = rounds + 1;
-    e.num_nodes = layers * m;
-    const int n = static_cast<int>(g.u.size());
-    for (int l = 0; l < layers; ++l)
-        for (int q = 0; q < n; ++q)
-            e.add(l * m + g.u[q], g.v[q] < 0 ? -1 : l * m + g.v[q], g.logical[q] != 0);
-    for (int l = 0; l < rounds; ++l)
-        for (int c = 0; c < m; ++c) e.add(l * m + c, (l + 1) * m + c, false);
-    return e;
-}
 
 // Bernoulli(p) threshold on a 64-bit uniform integer.
 uint64_t threshold(double p) {
@@ -51,8 +38,13 @@ uint64_t threshold(double p) {
     return static_cast<uint64_t>(std::ldexp(p, 64));
 }
 
-long long runPhenomSector(const SectorGraph& g, int rounds, double p_data, double p_meas, uint64_t seed,
-                          int d, int point, int sector, long long shots, int threads) {
+struct PhenomCounts {
+    long long fail = 0, nonconv = 0;
+};
+
+PhenomCounts runPhenomSector(const SectorGraph& g, int rounds, double p_data, double p_meas, Algo algo,
+                             int bp_iters, uint64_t seed, int d, int point, int sector, long long shots,
+                             int threads) {
     const int n = static_cast<int>(g.u.size());
     const int m = g.num_checks;
     const int layers = rounds + 1;
@@ -63,13 +55,12 @@ long long runPhenomSector(const SectorGraph& g, int rounds, double p_data, doubl
         w[e] = (e < static_cast<size_t>(layers) * n) ? std::log((1 - pd) / pd) : std::log((1 - pm_) / pm_);
     const uint64_t td = threshold(p_data), tm = threshold(p_meas);
     const long long nblocks = (shots + kPhenomBlock - 1) / kPhenomBlock;
-    long long fail = 0;
+    long long fail = 0, nonconv = 0;
 #ifdef LIDMAS_OPENMP_ENABLED
-#pragma omp parallel num_threads(threads) reduction(+ : fail)
+#pragma omp parallel num_threads(threads) reduction(+ : fail, nonconv)
 #endif
     {
-        pm::UserGraph graph = makeUserGraph(el, w);
-        pm::Mwpm& mwpm = graph.get_mwpm();
+        GraphDecoder dec(el, algo, w, false, bp_iters);
         std::vector<uint8_t> det(static_cast<size_t>(layers) * m);
         std::vector<uint64_t> events;
 #ifdef LIDMAS_OPENMP_ENABLED
@@ -103,16 +94,13 @@ long long runPhenomSector(const SectorGraph& g, int rounds, double p_data, doubl
                 events.clear();
                 for (size_t i = 0; i < det.size(); ++i)
                     if (det[i]) events.push_back(i);
-                int predicted = 0;
-                if (!events.empty()) {
-                    auto res = pm::decode_detection_events_for_up_to_64_observables(mwpm, events);
-                    predicted = static_cast<int>(res.obs_mask & 1ULL);
-                }
+                const int predicted = dec.decode(events);
                 if (predicted != actual) ++fail;
             }
         }
+        nonconv += dec.nonConverged();
     }
-    return fail;
+    return {fail, nonconv};
 }
 
 }  // namespace
@@ -135,6 +123,8 @@ int runPhenomenological(int argc, char** argv) {
     const long long shots = std::stoll(argValue(argc, argv, "shots", "10000"));
     if (argValue(argc, argv, "decoder", "hard") != "hard")
         throw std::invalid_argument("phenomenological noise supports --decoder=hard only");
+    const Algo algo = parseAlgo(argValue(argc, argv, "algo", "mwpm"));
+    const int bp_iters = std::stoi(argValue(argc, argv, "bp-iters", "30"));
     const uint64_t seed = std::stoull(argValue(argc, argv, "seed", "20261206"));
     int threads = std::stoi(argValue(argc, argv, "threads", "1"));
 #ifndef LIDMAS_OPENMP_ENABLED
@@ -145,7 +135,7 @@ int runPhenomenological(int argc, char** argv) {
 
     std::ofstream csv(out);
     csv << "d,sigma,db,decoder,shots,seed,fail_x,fail_z,ler_x,ler_x_lo,ler_x_hi,ler_z,ler_mean,p_mode,"
-           "noise,sigma_meas,p_meas,rounds,seconds\n";
+           "noise,sigma_meas,p_meas,rounds,seconds,algo,nonconv\n";
     csv << std::setprecision(10);
     const auto t_all = std::chrono::steady_clock::now();
     for (int d : ds) {
@@ -156,8 +146,11 @@ int runPhenomenological(int argc, char** argv) {
             const double pmv = singleModeLogicalError(sm[si]);
             const auto t0 = std::chrono::steady_clock::now();
             const int pt = static_cast<int>(si);
-            const long long fx = runPhenomSector(code.x_errors, rounds, pd, pmv, seed, d, pt, 0, shots, threads);
-            const long long fz = runPhenomSector(code.z_errors, rounds, pd, pmv, seed, d, pt, 1, shots, threads);
+            const PhenomCounts cx =
+                runPhenomSector(code.x_errors, rounds, pd, pmv, algo, bp_iters, seed, d, pt, 0, shots, threads);
+            const PhenomCounts cz =
+                runPhenomSector(code.z_errors, rounds, pd, pmv, algo, bp_iters, seed, d, pt, 1, shots, threads);
+            const long long fx = cx.fail, fz = cz.fail;
             const double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
             double lo, hi;
             wilson(fx, shots, lo, hi);
@@ -165,7 +158,8 @@ int runPhenomenological(int argc, char** argv) {
             csv << d << ',' << sigmas[si] << ',' << dbv << ",hard," << shots << ',' << seed << ',' << fx << ','
                 << fz << ',' << double(fx) / shots << ',' << lo << ',' << hi << ',' << double(fz) / shots << ','
                 << double(fx + fz) / (2.0 * shots) << ',' << pd << ",phenomenological," << sm[si] << ','
-                << pmv << ',' << rounds << ',' << secs << '\n';
+                << pmv << ',' << rounds << ',' << secs << ',' << algoName(algo) << ',' << cx.nonconv + cz.nonconv
+                << '\n';
             std::cerr << "d=" << d << " sigma=" << sigmas[si] << " sigma_meas=" << sm[si]
                       << " LER_X=" << double(fx) / shots << " LER_Z=" << double(fz) / shots << " (" << secs
                       << " s)\n";
@@ -173,7 +167,8 @@ int runPhenomenological(int argc, char** argv) {
     }
     const double total = std::chrono::duration<double>(std::chrono::steady_clock::now() - t_all).count();
     std::ofstream js(out.substr(0, out.find_last_of('.')) + ".json");
-    js << "{\n  \"tool\": \"lidmas_gkp\",\n  \"noise\": \"phenomenological\",\n  \"decoder\": \"hard\",\n"
+    js << "{\n  \"tool\": \"lidmas_gkp\",\n  \"noise\": \"phenomenological\",\n  \"decoder\": \"hard\",\n  \"algo\": \"" << algoName(algo)
+       << "\",\n  \"bp_iters\": " << bp_iters << ",\n"
        << "  \"shots\": " << shots << ",\n  \"seed\": " << seed << ",\n  \"threads\": " << threads
        << ",\n  \"block_size\": " << kPhenomBlock
        << ",\n  \"matching\": \"PyMatching sparse blossom (C++)\",\n  \"wall_seconds\": " << total

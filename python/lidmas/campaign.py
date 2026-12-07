@@ -23,7 +23,10 @@ Campaign = (Program, Physics, Decoder, Execution, Record):
     #     step comes from "physics.sigma_circuit" (number or "same") or, with
     #     parameterization "squeezing_loss", from the loss: sigma_c^2 = (1-eta)/eta.
     #   Both noisy-round models run on either engine ("reference" or "cpp").
-    "decoder":   {"name": "mwpm", "mode": "hard" | "analog", "prior": "matched"},
+    "decoder":   {"name": "mwpm" | "uf" | "bp" | "bpm", "mode": "hard" | "analog",
+                  "prior": "matched", "bp_iters": 30},
+    #   uf (weighted union-find), bp (belief propagation) and bpm (belief-matching)
+    #   run on the cpp engine only; mwpm runs on both engines.
     "execution": {"engine": "reference" | "cpp", "shots": 10000, "seed": 1,
                   "threads": 8, "tier": "T0" | "T1" | "T2" | "T3"},
     "record":    {"out_dir": "results/..."}
@@ -55,7 +58,7 @@ SUPPORTED = {
     "code": {"planar_surface", "rotated_surface"},
     "noise_model": {"code_capacity", "phenomenological", "circuit_level"},
     "parameterization": {"sigma", "squeezing_db", "loss", "squeezing_loss"},
-    "decoder": {"mwpm"},
+    "decoder": {"mwpm", "uf", "bp", "bpm"},
     "mode": {"hard", "analog"},
     "prior": {"matched"},
     "engine": {"reference", "cpp"},
@@ -190,6 +193,14 @@ def validate(c: dict) -> Report:
     _enum(rep, de.get("prior", "matched"), "$.decoder.prior", "prior")
     engine = _need(rep, ex, "$.execution", "engine", str)
     _enum(rep, engine, "$.execution.engine", "engine")
+    algo = de.get("name")
+    if algo in SUPPORTED["decoder"] and algo != "mwpm" and engine == "reference":
+        rep.err("$.decoder.name", f"decoder {algo!r} is implemented on the cpp engine only")
+    bpi = de.get("bp_iters")
+    if bpi is not None and (isinstance(bpi, bool) or not isinstance(bpi, int) or bpi < 1):
+        rep.err("$.decoder.bp_iters", "must be a positive integer")
+    elif bpi is not None and algo not in {"bp", "bpm"}:
+        rep.err("$.decoder.bp_iters", "only meaningful for decoders bp and bpm")
     shots = _need(rep, ex, "$.execution", "shots", int)
     _need(rep, ex, "$.execution", "seed", int)
     tier = _need(rep, ex, "$.execution", "tier", str)
@@ -331,12 +342,17 @@ def compile_plan(c: dict, cpp_binary: str = "build-thesis/lidmas_gkp") -> dict:
     d_arg = ",".join(str(d) for d in pr["distances"])
     s_arg = ",".join(f"{p['sigma']:.10g}" for p in pts if "sigma" in p)
     phenom = pr["noise_model"] == "phenomenological"
+    algo_args = []
+    if c["decoder"]["name"] != "mwpm":
+        algo_args = [f"--algo={c['decoder']['name']}"]
+        if c["decoder"].get("bp_iters") is not None:
+            algo_args.append(f"--bp-iters={c['decoder']['bp_iters']}")
     if pr["noise_model"] == "circuit_level" and ex["engine"] == "cpp":
         cmd = [cpp_binary, "--noise=circuit_level", f"--d={d_arg}",
                "--sigma-gkp=" + ",".join(f"{p['sigma_gkp']:.10g}" for p in pts),
                "--sigma=" + ",".join(f"{p['sigma_circuit']:.10g}" for p in pts),
                f"--shots={ex['shots']}", f"--decoder={c['decoder']['mode']}", f"--seed={ex['seed']}",
-               f"--threads={ex.get('threads', 1)}", f"--out={out}"]
+               f"--threads={ex.get('threads', 1)}", f"--out={out}"] + algo_args
         return dict(campaign_hash=canonical_hash(c), ir_version=c["ir_version"], tier=ex["tier"],
                     noise_model=pr["noise_model"],
                     points=[dict(d=d, **p) for d in pr["distances"] for p in pts],
@@ -360,6 +376,7 @@ def compile_plan(c: dict, cpp_binary: str = "build-thesis/lidmas_gkp") -> dict:
             cmd += ["--sigma-meas=" + ",".join(f"{p['sigma_meas']:.10g}" for p in pts)]
             if pr.get("rounds") is not None:
                 cmd += [f"--rounds={pr['rounds']}"]
+        cmd += algo_args
     else:
         cmd = [sys.executable, "-m", "lidmas.gkp_reference", "--d", d_arg, "--sigma", s_arg,
                "--shots", str(ex["shots"]), "--decoder", c["decoder"]["mode"],

@@ -1,0 +1,58 @@
+{
+  "tool": "lidmas_gkp",
+  "decoder": "hard",
+  "algo": "bpm",
+  "bp_iters": 30,
+  "shots": 100000,
+  "seed": 181,
+  "threads": 24,
+  "block_size": 1024,
+  "matching": "PyMatching sparse blossom (C++)",
+  "wall_seconds": 160.558,
+  "model": "code-capacity surface-GKP, iid Gaussian shifts, ideal GKP syndrome",
+  "conventions": "vacuum variance 1/2; s_dB=-10log10(Delta^2); sigma^2=Delta^2/2",
+  "campaign": {
+    "ir_version": "0.2",
+    "name": "decoders-cc-hard-bpm",
+    "program": {
+      "code": "planar_surface",
+      "distances": [
+        9,
+        13,
+        17,
+        21
+      ],
+      "noise_model": "code_capacity",
+      "sectors": [
+        "X",
+        "Z"
+      ]
+    },
+    "physics": {
+      "parameterization": "sigma",
+      "range": [
+        0.5,
+        0.58,
+        0.01
+      ],
+      "conventions": "vac1/2;sdb=-10log10(D2);s2=D2/2"
+    },
+    "decoder": {
+      "name": "bpm",
+      "mode": "hard",
+      "prior": "matched"
+    },
+    "execution": {
+      "engine": "cpp",
+      "shots": 100000,
+      "seed": 181,
+      "threads": 24,
+      "tier": "T2"
+    },
+    "record": {
+      "out_dir": "results/thesis_decoders"
+    }
+  },
+  "campaign_hash": "6f03b6641491588a3e3ee9abed3526e0253a92ed9c9535a4b0f66eb36ff89595",
+  "ir_version": "0.2"
+}

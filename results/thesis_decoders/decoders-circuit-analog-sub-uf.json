@@ -1,0 +1,61 @@
+{
+  "tool": "lidmas_gkp",
+  "noise": "circuit_level",
+  "model": "circuit-level surface-GKP (Noh & Chamberland 2020, App. B)",
+  "decoder": "analog",
+  "algo": "uf",
+  "bp_iters": 30,
+  "weights": "log((1-p)/p), exact widths from covariance propagation",
+  "order": "br_tl",
+  "shots": 1000000,
+  "seed": 186,
+  "threads": 24,
+  "block_size": 256,
+  "matching": "PyMatching sparse blossom (C++)",
+  "wall_seconds": 82.6606,
+  "conventions": "vacuum variance 1/2; s_dB=-10log10(2 sigma_gkp^2)",
+  "campaign": {
+    "ir_version": "0.2",
+    "name": "decoders-circuit-analog-sub-uf",
+    "program": {
+      "code": "rotated_surface",
+      "distances": [
+        5,
+        7,
+        9,
+        11,
+        13
+      ],
+      "noise_model": "circuit_level",
+      "sectors": [
+        "X",
+        "Z"
+      ]
+    },
+    "physics": {
+      "parameterization": "sigma",
+      "values": [
+        0.17
+      ],
+      "sigma_circuit": 0,
+      "conventions": "vac1/2;sdb=-10log10(D2);s2=D2/2"
+    },
+    "decoder": {
+      "name": "uf",
+      "mode": "analog",
+      "prior": "matched"
+    },
+    "execution": {
+      "engine": "cpp",
+      "shots": 1000000,
+      "seed": 186,
+      "threads": 24,
+      "tier": "T2"
+    },
+    "record": {
+      "out_dir": "results/thesis_decoders"
+    }
+  },
+  "campaign_hash": "b5e907faae27baf40f1bbc59eaab81fe7716ca1abe73c043f40727a4c27e4614",
+  "ir_version": "0.2"
+}

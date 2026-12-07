@@ -8,6 +8,8 @@
 #include <stdexcept>
 #include <vector>
 
+#include "gkp_common.h"
+
 namespace lidmas_gkp {
 
 struct SectorGraph {
@@ -68,6 +70,24 @@ inline PlanarCode buildPlanarCode(int d) {
     for (int j = 0; j < d; ++j) c.x_errors.logical[h(j, 0)] = 1;  // logical Z: row
     for (int y = 0; y < d; ++y) c.z_errors.logical[h(0, y)] = 1;  // logical X: column
     return c;
+}
+
+// Space-time graph of one sector with `rounds` noisy measurement rounds and
+// one perfect round: (rounds + 1) copies of the sector graph joined by
+// measurement edges. rounds = 0 gives the code-capacity sector graph, with
+// edges in qubit order.
+inline EdgeList phenomGraph(const SectorGraph& g, int rounds) {
+    EdgeList e;
+    const int m = g.num_checks;
+    const int layers = rounds + 1;
+    e.num_nodes = layers * m;
+    const int n = static_cast<int>(g.u.size());
+    for (int l = 0; l < layers; ++l)
+        for (int q = 0; q < n; ++q)
+            e.add(l * m + g.u[q], g.v[q] < 0 ? -1 : l * m + g.v[q], g.logical[q] != 0);
+    for (int l = 0; l < rounds; ++l)
+        for (int c = 0; c < m; ++c) e.add(l * m + c, (l + 1) * m + c, false);
+    return e;
 }
 
 }  // namespace lidmas_gkp
