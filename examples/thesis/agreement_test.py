@@ -1,4 +1,4 @@
-"""Serial-versus-optimized agreement test between two gkp_reference-style CSVs.
+"""Serial-versus-optimized agreement test between two result CSVs (gkp_reference, gkp_circuit, or lidmas_gkp).
 
 For every (d, sigma) point and each sector, compares failure proportions with a
 two-proportion z-test. The two runs use independent random streams, so
@@ -14,9 +14,13 @@ from statistics import NormalDist
 
 
 def load(path):
+    """Points keyed by (d, sigma) or, for circuit-level CSVs, (d, sigma_gkp, sigma)."""
     out = {}
     for r in csv.DictReader(open(path)):
-        key = (int(r["d"]), round(float(r["sigma"]), 6))
+        if "sigma_gkp" in r:
+            key = (int(r["d"]), round(float(r["sigma_gkp"]), 6), round(float(r["sigma"]), 6))
+        else:
+            key = (int(r["d"]), round(float(r["sigma"]), 6))
         out[key] = (int(r["shots"]), int(r["fail_x"]), int(r["fail_z"]))
     return out
 
@@ -46,7 +50,7 @@ def main():
     rms = math.sqrt(sum(z * z for z in zs) / len(zs))
     ok = abs(worst[0]) <= zcrit
     print(f"comparisons: {m}  Bonferroni |z| critical (alpha={alpha}): {zcrit:.2f}")
-    print(f"max |z| = {abs(worst[0]):.2f} at d={worst[1][0][0]} sigma={worst[1][0][1]} sector {worst[1][1]}")
+    print(f"max |z| = {abs(worst[0]):.2f} at point {worst[1][0]} sector {worst[1][1]}")
     print(f"rms z = {rms:.2f} (expected ~1 under agreement)")
     print("AGREEMENT: PASS" if ok else "AGREEMENT: FAIL")
     return 0 if ok else 1

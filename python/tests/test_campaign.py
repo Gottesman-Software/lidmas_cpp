@@ -70,6 +70,15 @@ def test_v02_phenomenological_grid_compiles():
     assert "--noise" in plan["command"] and "--sigma-meas" in plan["command"]
 
 
+def test_v02_phenomenological_compiles_to_cpp_engine():
+    c = phenom()
+    c["execution"]["engine"] = "cpp"
+    assert validate(c).ok
+    cmd = compile_plan(c)["command"]
+    assert cmd[1] == "--noise=phenomenological"
+    assert any(a.startswith("--sigma-meas=") for a in cmd)
+
+
 def test_v02_code_capacity_grid_runs_on_cpp():
     c = phenom()
     c["program"]["noise_model"] = "code_capacity"
@@ -79,7 +88,6 @@ def test_v02_code_capacity_grid_runs_on_cpp():
 
 
 @pytest.mark.parametrize("mutate,needle", [
-    (lambda c: c["execution"].update(engine="cpp"), "reference engine only"),
     (lambda c: c["decoder"].update(mode="analog"), "hard decoding only"),
     (lambda c: c.update(ir_version="0.1"), "requires ir_version 0.2"),
     (lambda c: c["physics"]["grid"].update(eta=[1.0, 1.2]), "grid.eta[1]"),

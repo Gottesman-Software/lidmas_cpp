@@ -22,6 +22,7 @@ Campaign = (Program, Physics, Decoder, Execution, Record):
     #     the physics value sets the GKP-state width sigma_gkp; circuit noise per time
     #     step comes from "physics.sigma_circuit" (number or "same") or, with
     #     parameterization "squeezing_loss", from the loss: sigma_c^2 = (1-eta)/eta.
+    #   Both noisy-round models run on either engine ("reference" or "cpp").
     "decoder":   {"name": "mwpm", "mode": "hard" | "analog", "prior": "matched"},
     "execution": {"engine": "reference" | "cpp", "shots": 10000, "seed": 1,
                   "threads": 8, "tier": "T0" | "T1" | "T2" | "T3"},
@@ -218,8 +219,6 @@ def validate(c: dict) -> Report:
     if v01 and param == "squeezing_loss":
         rep.err("$.physics.parameterization", "squeezing_loss requires ir_version 0.2")
     if noise == "phenomenological":
-        if engine is not None and engine != "reference":
-            rep.err("$.execution.engine", "phenomenological noise currently runs on the reference engine only")
         if mode is not None and mode != "hard":
             rep.err("$.decoder.mode", "phenomenological noise currently supports hard decoding only")
         rounds = pr.get("rounds")
@@ -234,8 +233,6 @@ def validate(c: dict) -> Report:
             rep.err("$.program.noise_model", "circuit_level noise requires ir_version 0.2")
         if code is not None and code != "rotated_surface":
             rep.err("$.program.code", "circuit_level noise is defined for the rotated surface code")
-        if engine is not None and engine != "reference":
-            rep.err("$.execution.engine", "circuit_level noise currently runs on the reference engine only")
         if param == "loss":
             rep.err("$.physics.parameterization",
                     "circuit_level noise needs a GKP width; use sigma, squeezing_db or squeezing_loss")
@@ -334,6 +331,16 @@ def compile_plan(c: dict, cpp_binary: str = "build-thesis/lidmas_gkp") -> dict:
     d_arg = ",".join(str(d) for d in pr["distances"])
     s_arg = ",".join(f"{p['sigma']:.10g}" for p in pts if "sigma" in p)
     phenom = pr["noise_model"] == "phenomenological"
+    if pr["noise_model"] == "circuit_level" and ex["engine"] == "cpp":
+        cmd = [cpp_binary, "--noise=circuit_level", f"--d={d_arg}",
+               "--sigma-gkp=" + ",".join(f"{p['sigma_gkp']:.10g}" for p in pts),
+               "--sigma=" + ",".join(f"{p['sigma_circuit']:.10g}" for p in pts),
+               f"--shots={ex['shots']}", f"--decoder={c['decoder']['mode']}", f"--seed={ex['seed']}",
+               f"--threads={ex.get('threads', 1)}", f"--out={out}"]
+        return dict(campaign_hash=canonical_hash(c), ir_version=c["ir_version"], tier=ex["tier"],
+                    noise_model=pr["noise_model"],
+                    points=[dict(d=d, **p) for d in pr["distances"] for p in pts],
+                    command=cmd, output_csv=str(out), warnings=rep.warnings)
     if pr["noise_model"] == "circuit_level":
         cmd = [sys.executable, "-m", "lidmas.gkp_circuit", "--d", d_arg,
                "--sigma-gkp", ",".join(f"{p['sigma_gkp']:.10g}" for p in pts),
@@ -348,6 +355,11 @@ def compile_plan(c: dict, cpp_binary: str = "build-thesis/lidmas_gkp") -> dict:
         cmd = [cpp_binary, f"--d={d_arg}", f"--sigma={s_arg}", f"--shots={ex['shots']}",
                f"--decoder={c['decoder']['mode']}", f"--seed={ex['seed']}",
                f"--threads={ex.get('threads', 1)}", f"--out={out}"]
+        if phenom:
+            cmd[1:1] = ["--noise=phenomenological"]
+            cmd += ["--sigma-meas=" + ",".join(f"{p['sigma_meas']:.10g}" for p in pts)]
+            if pr.get("rounds") is not None:
+                cmd += [f"--rounds={pr['rounds']}"]
     else:
         cmd = [sys.executable, "-m", "lidmas.gkp_reference", "--d", d_arg, "--sigma", s_arg,
                "--shots", str(ex["shots"]), "--decoder", c["decoder"]["mode"],

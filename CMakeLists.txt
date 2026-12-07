@@ -221,7 +221,8 @@ if(NOT OpenMP_CXX_FOUND AND APPLE)
 endif()
 
 # ---------------------------------------------------------------------------
-# Optional: lidmas_gkp, surface-GKP engine with exact sparse-blossom MWPM.
+# Optional: lidmas_gkp, surface-GKP engine with exact sparse-blossom MWPM
+# (code-capacity, phenomenological, and circuit-level noise).
 # Enable with -DLIDMAS_WITH_PYMATCHING=ON (fetches Stim and PyMatching).
 # ---------------------------------------------------------------------------
 option(LIDMAS_WITH_PYMATCHING "Build lidmas_gkp with PyMatching sparse blossom" OFF)
@@ -260,7 +261,8 @@ if(LIDMAS_WITH_PYMATCHING)
     target_include_directories(lidmas_pymatching PUBLIC ${pymatching_src_SOURCE_DIR}/src)
     target_link_libraries(lidmas_pymatching PUBLIC libstim)
 
-    add_executable(lidmas_gkp src/gkp_engine/lidmas_gkp.cpp)
+    add_executable(lidmas_gkp src/gkp_engine/lidmas_gkp.cpp src/gkp_engine/gkp_phenom.cpp
+                              src/gkp_engine/gkp_circuit.cpp)
     target_link_libraries(lidmas_gkp PRIVATE lidmas_pymatching)
     if(OpenMP_CXX_FOUND)
         target_link_libraries(lidmas_gkp PRIVATE OpenMP::OpenMP_CXX)
