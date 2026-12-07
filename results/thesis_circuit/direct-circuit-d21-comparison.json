@@ -1,0 +1,73 @@
+{
+ "d": 21,
+ "rows": [
+  {
+   "campaign": "direct-circuit-analog-d21",
+   "campaign_hash": "6d988c39ce6627c33fece3ccfbb891f133710d6174b323b07ad7df0c7b9dd392",
+   "sigma_gkp": 0.17,
+   "db": 12.380721615794707,
+   "shots": 10000000,
+   "failures": 15,
+   "p_meas": 7.5e-07,
+   "p_lo": 4.5452954878576307e-07,
+   "p_hi": 1.2375430672475793e-06,
+   "p_pred": 2.1511110525210793e-06,
+   "ratio_pred_meas": 2.8681480700281057,
+   "pred_in_interval": false,
+   "p_pred_d7": 1.2137432584188954e-06,
+   "db_error": 0.09611372767910353,
+   "seconds": 1125.515311
+  },
+  {
+   "campaign": "direct-circuit-analog-d21",
+   "campaign_hash": "6d988c39ce6627c33fece3ccfbb891f133710d6174b323b07ad7df0c7b9dd392",
+   "sigma_gkp": 0.174,
+   "db": 12.178715077708194,
+   "shots": 10000000,
+   "failures": 133,
+   "p_meas": 6.65e-06,
+   "p_lo": 5.611795749708557e-06,
+   "p_hi": 7.880274599864515e-06,
+   "p_pred": 1.8325041934744436e-05,
+   "ratio_pred_meas": 2.7556454037209677,
+   "pred_in_interval": false,
+   "p_pred_d7": 1.204819077240674e-05,
+   "db_error": 0.09671662604628573,
+   "seconds": 1122.84752
+  },
+  {
+   "campaign": "direct-circuit-hard-d21",
+   "campaign_hash": "cfe844da64b308907662e0b57c27dd82d742a2824b87eef7447cc6b000467fda",
+   "sigma_gkp": 0.145,
+   "db": 13.762339998660691,
+   "shots": 20000000,
+   "failures": 15,
+   "p_meas": 3.75e-07,
+   "p_lo": 2.2726476172333612e-07,
+   "p_hi": 6.187716275436683e-07,
+   "p_pred": 1.67209503147519e-06,
+   "ratio_pred_meas": 4.45892008393384,
+   "pred_in_interval": false,
+   "p_pred_d7": 1.0935250353245636e-06,
+   "db_error": 0.1581717349552214,
+   "seconds": 826.4542863
+  },
+  {
+   "campaign": "direct-circuit-hard-d21",
+   "campaign_hash": "cfe844da64b308907662e0b57c27dd82d742a2824b87eef7447cc6b000467fda",
+   "sigma_gkp": 0.148,
+   "db": 13.584465735461041,
+   "shots": 20000000,
+   "failures": 95,
+   "p_meas": 2.375e-06,
+   "p_lo": 1.943026562596985e-06,
+   "p_hi": 2.9030094425241746e-06,
+   "p_pred": 8.439382453822193e-06,
+   "ratio_pred_meas": 3.553424191083028,
+   "pred_in_interval": false,
+   "p_pred_d7": 5.687027955500089e-06,
+   "db_error": 0.13991480746142138,
+   "seconds": 813.2115905
+  }
+ ]
+}
