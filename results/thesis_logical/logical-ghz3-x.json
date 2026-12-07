@@ -1,0 +1,110 @@
+{
+  "tool": "lidmas.gkp_logical",
+  "form": "gkp_circuit",
+  "qubits": [
+    "a",
+    "b",
+    "c"
+  ],
+  "measurements": [
+    "X_a",
+    "X_b",
+    "X_c"
+  ],
+  "checks": [
+    "X_a X_b X_c"
+  ],
+  "primitive_operations": 33,
+  "modes": 9,
+  "block_size": 100000,
+  "noise": "GKP states sigma_gkp; Gaussian gates + sigma_gate; homodyne + sigma_homodyne; wait + (1-eta)/eta",
+  "wall_seconds": 7.4307448752224445,
+  "conventions": "vacuum variance 1/2; s_dB=-10log10(2 sigma^2); lattice sqrt(pi)",
+  "campaign": {
+    "ir_version": "0.3",
+    "name": "logical-ghz3-x",
+    "program": {
+      "form": "gkp_circuit",
+      "qubits": [
+        "a",
+        "b",
+        "c"
+      ],
+      "operations": [
+        {
+          "op": "prepare",
+          "qubits": [
+            "a",
+            "b",
+            "c"
+          ],
+          "basis": "Z"
+        },
+        {
+          "op": "h",
+          "qubits": [
+            "a"
+          ]
+        },
+        {
+          "op": "cnot",
+          "qubits": [
+            "a",
+            "b"
+          ]
+        },
+        {
+          "op": "cnot",
+          "qubits": [
+            "a",
+            "c"
+          ]
+        },
+        {
+          "op": "ec",
+          "qubits": [
+            "a",
+            "b",
+            "c"
+          ],
+          "gadget": "knill"
+        },
+        {
+          "op": "measure",
+          "qubits": [
+            "a",
+            "b",
+            "c"
+          ],
+          "basis": "X"
+        }
+      ]
+    },
+    "physics": {
+      "parameterization": "squeezing_db",
+      "range": [
+        8.0,
+        22.0,
+        0.5
+      ],
+      "conventions": "vac1/2;sdb=-10log10(D2);s2=D2/2",
+      "sigma_gate": 0.05
+    },
+    "decoder": {
+      "name": "gkp_lattice",
+      "mode": "hard"
+    },
+    "execution": {
+      "engine": "reference",
+      "shots": 1000000,
+      "seed": 196,
+      "threads": 1,
+      "tier": "T2"
+    },
+    "record": {
+      "out_dir": "results/thesis_logical"
+    }
+  },
+  "campaign_hash": "4f05781ce8106b6c38eabc056f7bcb18104b2d854586e216eae6fcb881aead07",
+  "ir_version": "0.3"
+}

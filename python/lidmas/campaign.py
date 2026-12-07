@@ -32,6 +32,16 @@ Campaign = (Program, Physics, Decoder, Execution, Record):
     "record":    {"out_dir": "results/..."}
   }
 
+IR v0.3 adds a second program form, logical circuits of GKP qubits
+(see lidmas.gkp_logical):
+
+    "program": {"form": "gkp_circuit", "qubits": ["a", "b"],
+                "operations": [{"op": "prepare", "qubits": ["a"], "basis": "X"}, ...]}
+    "physics": {"parameterization": "sigma" | "squeezing_db", "values" | "range",
+                "sigma_gate": 0, "sigma_homodyne": 0, "eta_wait": 1, "conventions": ...}
+    "decoder": {"name": "gkp_lattice", "mode": "hard"}
+    "execution": engine "reference"
+
 Validation runs in passes (structure, semantics, tier policy); every error is
 reported with a JSON path. `compile` turns a valid campaign into a concrete
 run plan (per-point sigma, seeds, engine command) and a content hash that is
@@ -51,14 +61,14 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-IR_VERSION = "0.2"
-SUPPORTED_VERSIONS = {"0.1", "0.2"}
+IR_VERSION = "0.3"
+SUPPORTED_VERSIONS = {"0.1", "0.2", "0.3"}
 CONVENTIONS = "vac1/2;sdb=-10log10(D2);s2=D2/2"
 SUPPORTED = {
     "code": {"planar_surface", "rotated_surface"},
     "noise_model": {"code_capacity", "phenomenological", "circuit_level"},
     "parameterization": {"sigma", "squeezing_db", "loss", "squeezing_loss"},
-    "decoder": {"mwpm", "uf", "bp", "bpm"},
+    "decoder": {"mwpm", "uf", "bp", "bpm", "gkp_lattice"},
     "mode": {"hard", "analog"},
     "prior": {"matched"},
     "engine": {"reference", "cpp"},
@@ -178,6 +188,9 @@ def validate(c: dict) -> Report:
     for b in ("program", "physics", "decoder", "execution", "record"):
         blocks[b] = _need(rep, c, "$", b, dict) or {}
     pr, ph, de, ex, rc = (blocks[b] for b in ("program", "physics", "decoder", "execution", "record"))
+    if "form" in pr:
+        _validate_circuit(rep, ver, pr, ph, de, ex, rc)
+        return rep
 
     _enum(rep, _need(rep, pr, "$.program", "code", str), "$.program.code", "code")
     noise = _need(rep, pr, "$.program", "noise_model", str)
@@ -194,6 +207,8 @@ def validate(c: dict) -> Report:
     engine = _need(rep, ex, "$.execution", "engine", str)
     _enum(rep, engine, "$.execution.engine", "engine")
     algo = de.get("name")
+    if algo == "gkp_lattice":
+        rep.err("$.decoder.name", "gkp_lattice decodes gkp_circuit programs only")
     if algo in SUPPORTED["decoder"] and algo != "mwpm" and engine == "reference":
         rep.err("$.decoder.name", f"decoder {algo!r} is implemented on the cpp engine only")
     bpi = de.get("bp_iters")
@@ -327,6 +342,111 @@ def validate(c: dict) -> Report:
     return rep
 
 
+CIRCUIT_PARAMS = {"sigma", "squeezing_db"}
+CIRCUIT_EXTRAS = {"sigma_gate": (0.0, 1.0, 0.0), "sigma_homodyne": (0.0, 1.0, 0.0), "eta_wait": (0.0, 1.0, 1.0)}
+
+
+def _validate_circuit(rep: Report, ver, pr: dict, ph: dict, de: dict, ex: dict, rc: dict) -> None:
+    """Three passes for the v0.3 program form gkp_circuit."""
+    from lidmas import gkp_logical
+
+    # Pass 1: structure
+    if ver is not None and ver != "0.3":
+        rep.err("$.program.form", "program forms require ir_version 0.3")
+    if pr.get("form") != "gkp_circuit":
+        rep.err("$.program.form", f"unsupported program form {pr.get('form')!r}; supported: ['gkp_circuit']")
+        return
+    for k in pr:
+        if k not in ("form", "qubits", "operations"):
+            rep.err(f"$.program.{k}", "not a field of a gkp_circuit program")
+    param = _need(rep, ph, "$.physics", "parameterization", str)
+    if param is not None and param not in CIRCUIT_PARAMS:
+        rep.err("$.physics.parameterization", f"gkp_circuit programs use one of {sorted(CIRCUIT_PARAMS)}")
+    conv = _need(rep, ph, "$.physics", "conventions", str)
+    name = _need(rep, de, "$.decoder", "name", str)
+    if name is not None and name != "gkp_lattice":
+        rep.err("$.decoder.name", "gkp_circuit programs are decoded by 'gkp_lattice' (lattice rounding)")
+    mode = _need(rep, de, "$.decoder", "mode", str)
+    if mode is not None and mode != "hard":
+        rep.err("$.decoder.mode", "gkp_lattice decoding is 'hard'")
+    engine = _need(rep, ex, "$.execution", "engine", str)
+    if engine is not None and engine != "reference":
+        rep.err("$.execution.engine", "gkp_circuit programs run on the reference engine")
+    shots = _need(rep, ex, "$.execution", "shots", int)
+    _need(rep, ex, "$.execution", "seed", int)
+    tier = _need(rep, ex, "$.execution", "tier", str)
+    _enum(rep, tier, "$.execution.tier", "tier")
+    _need(rep, rc, "$.record", "out_dir", str)
+
+    # Pass 2: semantics (well-formedness of the circuit, physics ranges)
+    gkp_logical.check_program(pr, rep.err, rep.warn)
+    if conv is not None and conv != CONVENTIONS:
+        rep.err("$.physics.conventions", f"convention tag {conv!r} does not match engine convention {CONVENTIONS!r}")
+    for k, (lo, hi, _) in CIRCUIT_EXTRAS.items():
+        if k in ph:
+            v = ph[k]
+            ok = not isinstance(v, bool) and isinstance(v, (int, float))
+            ok = ok and ((lo < v <= hi) if k == "eta_wait" else (lo <= v < hi))
+            if not ok:
+                rep.err(f"$.physics.{k}", "must be in (0, 1]" if k == "eta_wait" else "must be in [0, 1)")
+    for k in ph:
+        if k not in ("parameterization", "values", "range", "conventions", *CIRCUIT_EXTRAS):
+            rep.err(f"$.physics.{k}", "not a field of a gkp_circuit physics block")
+    has_v, has_r = "values" in ph, "range" in ph
+    if has_v == has_r:
+        rep.err("$.physics", "exactly one of 'values' or 'range' is required")
+    elif has_r and (not isinstance(ph["range"], list) or len(ph["range"]) != 3 or float(ph["range"][2]) <= 0):
+        rep.err("$.physics.range", "must be [start, stop, step] with step > 0")
+    elif param in CIRCUIT_PARAMS:
+        try:
+            vals = physics_values(ph)
+        except (TypeError, ValueError):
+            rep.err("$.physics", "values must be numbers")
+            vals = []
+        for i, v in enumerate(vals):
+            if param == "sigma" and not 0 < v < 2:
+                rep.err(f"$.physics.values[{i}]", "sigma must be in (0, 2)")
+            if param == "squeezing_db" and not -5 < v < 40:
+                rep.err(f"$.physics.values[{i}]", "squeezing must be in (-5, 40) dB")
+    if rep.ok:
+        lg = gkp_logical.analyse(pr)
+        if len(lg.checks) == 0:
+            rep.err("$.program.operations",
+                    "no parity of the measurement outcomes is deterministic in the ideal circuit; nothing to score")
+        else:
+            used = lg.checks.any(axis=0)
+            for i, (q, b) in enumerate(lg.measurements):
+                if not used[i]:
+                    rep.warn("$.program.operations",
+                             f"the outcome of measuring {q!r} in basis {b} is random and enters no check")
+
+    # Pass 3: tier policy
+    if tier in MIN_SHOTS and isinstance(shots, int) and shots < MIN_SHOTS[tier]:
+        rep.err("$.execution.shots", f"tier {tier} requires at least {MIN_SHOTS[tier]} shots per point")
+    if tier == "T3":
+        rep.err("$.execution.tier", "T3 needs an independent engine for agreement; gkp_circuit has one engine (use T2)")
+
+
+def _compile_circuit(c: dict, rep: Report) -> dict:
+    from lidmas import gkp_logical
+
+    ph, ex, pr = c["physics"], c["execution"], c["program"]
+    pts = [dict(value=v, sigma_gkp=to_sigma(ph["parameterization"], v)) for v in physics_values(ph)]
+    out = Path(c["record"]["out_dir"]) / f"{c['name']}.csv"
+    plan_path = out.with_suffix(".plan.json")
+    lg = gkp_logical.analyse(pr)
+    prim, nmodes = gkp_logical.expand(pr)
+    extras = {k: float(ph.get(k, d)) for k, (_, _, d) in CIRCUIT_EXTRAS.items()}
+    return dict(campaign_hash=canonical_hash(c), ir_version=c["ir_version"], tier=ex["tier"],
+                noise_model="gkp_circuit", points=pts,
+                circuit=dict(measurements=[f"{b}_{q}" for q, b in lg.measurements], checks=lg.check_strings,
+                             primitive_operations=len(prim), modes=nmodes),
+                engine_plan=dict(program=pr, points=pts, shots=ex["shots"], seed=ex["seed"], extras=extras),
+                plan_file=str(plan_path),
+                command=[sys.executable, "-m", "lidmas.gkp_logical", "--plan", str(plan_path), "--out", str(out)],
+                output_csv=str(out), warnings=rep.warnings)
+
+
 def canonical_hash(c: dict) -> str:
     blob = json.dumps(c, sort_keys=True, separators=(",", ":")).encode()
     return hashlib.sha256(blob).hexdigest()
@@ -336,6 +456,8 @@ def compile_plan(c: dict, cpp_binary: str = "build-thesis/lidmas_gkp") -> dict:
     rep = validate(c)
     if not rep.ok:
         raise ValueError("invalid campaign:\n  " + "\n  ".join(rep.errors))
+    if "form" in c["program"]:
+        return _compile_circuit(c, rep)
     ph, ex, pr = c["physics"], c["execution"], c["program"]
     pts = physics_points(ph, pr["noise_model"])
     out = Path(c["record"]["out_dir"]) / f"{c['name']}.csv"
@@ -396,6 +518,8 @@ def compile_plan(c: dict, cpp_binary: str = "build-thesis/lidmas_gkp") -> dict:
 def run(c: dict) -> int:
     plan = compile_plan(c)
     Path(plan["output_csv"]).parent.mkdir(parents=True, exist_ok=True)
+    if "plan_file" in plan:
+        Path(plan["plan_file"]).write_text(json.dumps(plan["engine_plan"], indent=1))
     if c["execution"]["engine"] == "cpp" and not shutil.which(plan["command"][0]) \
             and not Path(plan["command"][0]).exists():
         print(f"engine binary not found: {plan['command'][0]}", file=sys.stderr)
