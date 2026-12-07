@@ -1,0 +1,85 @@
+{
+  "tool": "lidmas.gkp_reference",
+  "argv": [
+    "/Users/dela/Dennis/lidmas_cpp-llm4qec/python/lidmas/gkp_reference.py",
+    "--d",
+    "5,7,9,11",
+    "--sigma",
+    "0.3510818369,0.3347486973,0.3203616378,0.3077358218,0.2966965928,0.2870795815",
+    "--shots",
+    "1000000",
+    "--decoder",
+    "hard",
+    "--seed",
+    "53",
+    "--workers",
+    "20",
+    "--out",
+    "results/thesis_tolerance/budget-phenom-eta95.csv",
+    "--noise",
+    "phenomenological",
+    "--sigma-meas",
+    "0.2657571772,0.2437726633,0.2236067977,0.2051091346,0.1881416733,0.1725778293"
+  ],
+  "python": "3.13.15",
+  "numpy": "2.5.5",
+  "pymatching": "2.4.0",
+  "platform": "macOS-15.7.4-arm64-arm-64bit-Mach-O",
+  "wall_seconds": 607.95,
+  "csv": "budget-phenom-eta95.csv",
+  "workers": 20,
+  "model": "phenomenological surface-GKP: d noisy syndrome rounds + 1 perfect round, per-round data/measurement flips from single-mode GKP rates",
+  "conventions": "vacuum variance 1/2; s_dB=-10log10(Delta^2); sigma^2=Delta^2/2",
+  "campaign": {
+    "ir_version": "0.2",
+    "name": "budget-phenom-eta95",
+    "program": {
+      "code": "planar_surface",
+      "distances": [
+        5,
+        7,
+        9,
+        11
+      ],
+      "noise_model": "phenomenological",
+      "sectors": [
+        "X",
+        "Z"
+      ]
+    },
+    "physics": {
+      "parameterization": "squeezing_loss",
+      "grid": {
+        "squeezing_db": [
+          8.5,
+          9.25,
+          10.0,
+          10.75,
+          11.5,
+          12.25
+        ],
+        "eta": [
+          0.95
+        ]
+      },
+      "conventions": "vac1/2;sdb=-10log10(D2);s2=D2/2"
+    },
+    "decoder": {
+      "name": "mwpm",
+      "mode": "hard",
+      "prior": "matched"
+    },
+    "execution": {
+      "engine": "reference",
+      "shots": 1000000,
+      "seed": 53,
+      "threads": 20,
+      "tier": "T2"
+    },
+    "record": {
+      "out_dir": "results/thesis_tolerance"
+    }
+  },
+  "campaign_hash": "f6482a5762e4f7b36135aeff373eb31499b91c1544d28f624e0d722a63a88a39",
+  "ir_version": "0.2"
+}

@@ -1,0 +1,8 @@
+{"ir_version": "0.2", "name": "budget-phenom-eta99",
+ "program": {"code": "planar_surface", "distances": [5, 7, 9, 11], "noise_model": "phenomenological", "sectors": ["X", "Z"]},
+ "physics": {"parameterization": "squeezing_loss",
+             "grid": {"squeezing_db": [6.25, 6.75, 7.25, 7.75, 8.25, 8.75], "eta": [0.99]},
+             "conventions": "vac1/2;sdb=-10log10(D2);s2=D2/2"},
+ "decoder": {"name": "mwpm", "mode": "hard", "prior": "matched"},
+ "execution": {"engine": "reference", "shots": 1000000, "seed": 51, "threads": 20, "tier": "T2"},
+ "record": {"out_dir": "results/thesis_tolerance"}}
