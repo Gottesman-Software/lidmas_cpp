@@ -21,6 +21,7 @@
 #include <cmath>
 #include <cstdint>
 #include <fstream>
+#include <functional>
 #include <iomanip>
 #include <iostream>
 #include <memory>
@@ -35,6 +36,7 @@
 #endif
 
 #include "gkp_common.h"
+#include "gkp_decoders.h"
 #include "gkp_planar.h"
 
 namespace {
@@ -42,22 +44,7 @@ namespace {
 using namespace lidmas_gkp;
 
 constexpr int kBlock = 1024;
-constexpr pm::weight_int kDistinctWeights = 1 << 14;
 
-
-pm::UserGraph makeGraph(const SectorGraph& g, const std::vector<double>& w) {
-    pm::UserGraph ug(static_cast<size_t>(g.num_checks), 1);
-    const size_t n = g.u.size();
-    for (size_t q = 0; q < n; ++q) {
-        std::vector<size_t> obs;
-        if (g.logical[q]) obs.push_back(0);
-        if (g.v[q] < 0)
-            ug.add_or_merge_boundary_edge(g.u[q], obs, w[q], -1.0, pm::INDEPENDENT);
-        else
-            ug.add_or_merge_edge(g.u[q], g.v[q], obs, w[q], -1.0, pm::INDEPENDENT);
-    }
-    return ug;
-}
 
 // ---------------------------------------------------------------------------
 // GKP layer
@@ -82,79 +69,29 @@ struct Counts {
     long long fail = 0;
 };
 
-// Analog decoding reuses one matching graph per thread and rewrites its edge
-// weights in place for every shot, instead of building a new graph per shot.
-// The integer weights are computed exactly as pm::UserGraph does when it
-// builds a graph (scale by (NUM_DISTINCT_WEIGHTS - 1) / max weight unless all
-// weights are integral, round, double), so decoding results are identical to
-// rebuilding the graph. Each qubit is one edge (the planar code has no
-// parallel edges); its two half-edge weight slots are located once.
-class InPlaceWeights {
-   public:
-    InPlaceWeights(const SectorGraph& g, pm::Mwpm& mwpm) {
-        auto& nodes = mwpm.flooder.graph.nodes;
-        const size_t n = g.u.size();
-        slot_u_.resize(n);
-        slot_v_.assign(n, nullptr);
-        auto find = [&](size_t node, const pm::DetectorNode* target) -> pm::weight_int* {
-            auto& dn = nodes[node];
-            pm::weight_int* found = nullptr;
-            for (size_t i = 0; i < dn.neighbors.size(); ++i) {
-                if (dn.neighbors[i] == target) {
-                    if (found) throw std::logic_error("parallel edges are not supported");
-                    found = &dn.neighbor_weights[i];
-                }
-            }
-            if (!found) throw std::logic_error("edge not found in matching graph");
-            return found;
-        };
-        for (size_t q = 0; q < n; ++q) {
-            if (g.v[q] < 0) {
-                slot_u_[q] = find(g.u[q], nullptr);
-            } else {
-                slot_u_[q] = find(g.u[q], &nodes[g.v[q]]);
-                slot_v_[q] = find(g.v[q], &nodes[g.u[q]]);
-            }
-        }
-    }
-
-    void set(const std::vector<double>& w) {
-        double max_abs = 0.0;
-        bool integral = true;
-        for (double x : w) {
-            max_abs = std::max(max_abs, std::abs(x));
-            if (std::round(x) != x) integral = false;
-        }
-        const double c = integral ? 1.0 : static_cast<double>(pm::NUM_DISTINCT_WEIGHTS - 1) / max_abs;
-        for (size_t q = 0; q < w.size(); ++q) {
-            const auto wi = static_cast<pm::signed_weight_int>(std::round(w[q] * c)) * 2;
-            const auto wa = static_cast<pm::weight_int>(std::abs(wi));
-            *slot_u_[q] = wa;
-            if (slot_v_[q]) *slot_v_[q] = wa;
-        }
-    }
-
-   private:
-    std::vector<pm::weight_int*> slot_u_, slot_v_;
+// Decode `shots` shots of one sector; returns failure count.
+struct SectorCounts {
+    long long fail = 0, nonconv = 0;
 };
 
-// Decode `shots` shots of one sector; returns failure count.
-long long runSector(const SectorGraph& g, int n, double sigma, bool analog, uint64_t seed,
-                    int d, int point, int sector, long long shots, int threads) {
+SectorCounts runSector(const SectorGraph& g, int n, double sigma, bool analog, Algo algo, int bp_iters,
+                       uint64_t seed, int d, int point, int sector, long long shots, int threads) {
     const long long nblocks = (shots + kBlock - 1) / kBlock;
-    long long fail = 0;
-    const std::vector<double> uniform(n, 1.0);
+    long long fail = 0, nonconv = 0;
+    const EdgeList el = phenomGraph(g, 0);
+    // Hard decoding: uniform weights. BP needs log-likelihood ratios, so its
+    // uniform prior is the single-mode flip probability at this sigma.
+    const double p0 = std::clamp(singleModeLogicalError(sigma), 1e-15, 0.5);
+    const bool llr_prior = algo == Algo::BP || algo == Algo::BPM;
+    const std::vector<double> uniform(n, llr_prior ? std::log((1 - p0) / p0) : 1.0);
 
 #ifdef LIDMAS_OPENMP_ENABLED
-#pragma omp parallel num_threads(threads) reduction(+ : fail)
+#pragma omp parallel num_threads(threads) reduction(+ : fail, nonconv)
 #endif
     {
-        // One matching graph per thread. For analog decoding its weights are
-        // overwritten per shot (InPlaceWeights); for hard decoding they stay uniform.
-        pm::UserGraph graph = makeGraph(g, uniform);
-        pm::Mwpm& mwpm = graph.get_mwpm();
-        std::unique_ptr<InPlaceWeights> inplace;
-        if (analog) inplace = std::make_unique<InPlaceWeights>(g, mwpm);
+        // One decoder per thread. For analog decoding its weights are
+        // overwritten per shot (in place for matching); for hard decoding they stay uniform.
+        GraphDecoder dec(el, algo, uniform, analog, bp_iters);
         std::vector<uint8_t> flip(n);
         std::vector<double> w(n);
         std::vector<uint8_t> syn(g.num_checks);
@@ -191,17 +128,89 @@ long long runSector(const SectorGraph& g, int n, double sigma, bool analog, uint
                     if (syn[c]) events.push_back(static_cast<uint64_t>(c));
                 int predicted = 0;
                 if (!events.empty()) {
-                    if (analog) inplace->set(w);
-                    auto res = pm::decode_detection_events_for_up_to_64_observables(mwpm, events);
-                    predicted = static_cast<int>(res.obs_mask & 1ULL);
+                    if (analog) dec.setWeights(w);
+                    predicted = dec.decode(events);
                 }
                 if (predicted != actual) ++fail;
             }
         }
+        nonconv += dec.nonConverged();
     }
-    return fail;
+    return {fail, nonconv};
 }
 
+
+// --self-test: every decoder must correct every error of weight <= (d-1)/2 on
+// the code-capacity sector graphs (exhaustive, d = 3, 5, 7, uniform weights),
+// and union-find must return a valid correction on random dense syndromes of
+// the phenomenological space-time graphs.
+int selfTest() {
+    int bad = 0;
+    for (int d : {3, 5, 7}) {
+        const PlanarCode code = buildPlanarCode(d);
+        const int t = (d - 1) / 2;
+        for (const SectorGraph* g : {&code.x_errors, &code.z_errors}) {
+            const EdgeList el = phenomGraph(*g, 0);
+            const std::vector<double> w(el.size(), std::log(0.9 / 0.1));
+            for (Algo a : {Algo::MWPM, Algo::UF, Algo::BP, Algo::BPM}) {
+                GraphDecoder dec(el, a, w, false);
+                long long tested = 0, fails = 0;
+                std::vector<int> idx;
+                std::vector<uint8_t> syn(g->num_checks);
+                std::vector<uint64_t> events;
+                // all subsets of size 1..t, recursively
+                std::function<void(int)> rec = [&](int start) {
+                    if (!idx.empty()) {
+                        std::fill(syn.begin(), syn.end(), 0);
+                        int actual = 0;
+                        for (int q : idx) {
+                            syn[g->u[q]] ^= 1;
+                            if (g->v[q] >= 0) syn[g->v[q]] ^= 1;
+                            actual ^= g->logical[q];
+                        }
+                        events.clear();
+                        for (int c = 0; c < g->num_checks; ++c)
+                            if (syn[c]) events.push_back(c);
+                        ++tested;
+                        if (dec.decode(events) != actual) ++fails;
+                    }
+                    if (static_cast<int>(idx.size()) == t) return;
+                    for (int q = start; q < code.n; ++q) {
+                        idx.push_back(q);
+                        rec(q + 1);
+                        idx.pop_back();
+                    }
+                };
+                rec(0);
+                const bool required = a != Algo::BP;  // plain BP is not guaranteed to correct them
+                std::cout << "d=" << d << " sector=" << (g == &code.x_errors ? "x" : "z") << " algo="
+                          << algoName(a) << " errors<=" << t << ": " << tested << " tested, " << fails
+                          << " uncorrected" << (required ? "" : " (not required)") << "\n";
+                if (required && fails) ++bad;
+            }
+        }
+    }
+    // union-find validity on dense random syndromes (throws on an invalid correction)
+    std::mt19937_64 rng(7);
+    for (int d : {5, 9}) {
+        const PlanarCode code = buildPlanarCode(d);
+        const EdgeList el = phenomGraph(code.x_errors, d);
+        std::uniform_real_distribution<double> U(0.05, 5.0);
+        std::vector<double> w(el.size());
+        UnionFindDecoder uf(el);
+        for (int s = 0; s < 2000; ++s) {
+            for (double& x : w) x = (s % 2) ? U(rng) : 1.0;
+            uf.setWeights(w);
+            std::vector<uint64_t> ev;
+            for (int v = 0; v < el.num_nodes; ++v)
+                if (rng() % 3 == 0) ev.push_back(v);
+            uf.decode(ev);
+        }
+        std::cout << "d=" << d << " union-find on 2000 dense random space-time syndromes: valid\n";
+    }
+    std::cout << (bad ? "SELF-TEST FAILED\n" : "self-test passed\n");
+    return bad ? 1 : 0;
+}
 
 }  // namespace
 
@@ -210,16 +219,28 @@ int main(int argc, char** argv) {
         if (std::string(argv[i]) == "--help") {
             std::cout
                 << "lidmas_gkp [--noise=code_capacity] --d=5,7,9 (--sigma=a:b:step | --db=a:b:step) --shots=N\n"
-                   "           [--decoder=hard|analog] [--seed=S] [--threads=T] --out=file.csv\n"
+                   "           [--decoder=hard|analog] [--algo=mwpm|uf|bp|bpm] [--bp-iters=N] [--seed=S]\n"
+                   "           [--threads=T] --out=file.csv\n"
                    "lidmas_gkp --noise=phenomenological --d=... --sigma=... [--sigma-meas=...] [--rounds=R]\n"
                    "           --shots=N [--seed=S] [--threads=T] --out=file.csv\n"
                    "lidmas_gkp --noise=circuit_level --d=... --sigma-gkp=... [--sigma=c|same|list] --shots=N\n"
                    "           [--decoder=analog|hard] [--weights=llr|neglog] [--seed=S] [--threads=T]\n"
                    "           [--block=B] [--widths-out=file.csv] --out=file.csv\n"
-                   "lidmas_gkp --noise=circuit_level --check-decode=in.txt --out=pred.txt\n";
+                   "lidmas_gkp --noise=circuit_level --check-decode=in.txt --out=pred.txt\n"
+                   "lidmas_gkp --self-test\n"
+                   "Noisy-round models accept --algo=mwpm|uf|bp|bpm and --bp-iters=N as well.\n";
             return 0;
         }
     }
+    for (int i = 1; i < argc; ++i)
+        if (std::string(argv[i]) == "--self-test") {
+            try {
+                return selfTest();
+            } catch (const std::exception& e) {
+                std::cerr << "lidmas_gkp: self-test: " << e.what() << "\n";
+                return 1;
+            }
+        }
     const std::string noise = argValue(argc, argv, "noise", "code_capacity");
     try {
         if (noise == "phenomenological") return runPhenomenological(argc, argv);
@@ -237,6 +258,8 @@ int main(int argc, char** argv) {
         const long long shots = std::stoll(argValue(argc, argv, "shots", "10000"));
         const std::string decoder = argValue(argc, argv, "decoder", "hard");
         if (decoder != "hard" && decoder != "analog") throw std::invalid_argument("decoder must be hard|analog");
+        const Algo algo = parseAlgo(argValue(argc, argv, "algo", "mwpm"));
+        const int bp_iters = std::stoi(argValue(argc, argv, "bp-iters", "30"));
         const uint64_t seed = std::stoull(argValue(argc, argv, "seed", "20261206"));
         int threads = std::stoi(argValue(argc, argv, "threads", "1"));
 #ifndef LIDMAS_OPENMP_ENABLED
@@ -246,7 +269,7 @@ int main(int argc, char** argv) {
         if (out.empty()) throw std::invalid_argument("--out is required");
 
         std::ofstream csv(out);
-        csv << "d,sigma,db,decoder,shots,seed,fail_x,fail_z,ler_x,ler_x_lo,ler_x_hi,ler_z,ler_mean,seconds\n";
+        csv << "d,sigma,db,decoder,shots,seed,fail_x,fail_z,ler_x,ler_x_lo,ler_x_hi,ler_z,ler_mean,seconds,algo,nonconv\n";
         csv << std::setprecision(10);
         const auto t_all = std::chrono::steady_clock::now();
         for (int d : ds) {
@@ -254,17 +277,19 @@ int main(int argc, char** argv) {
             for (size_t si = 0; si < sigmas.size(); ++si) {
                 const double sigma = sigmas[si];
                 const auto t0 = std::chrono::steady_clock::now();
-                const long long fx = runSector(code.x_errors, code.n, sigma, decoder == "analog", seed, d,
-                                               static_cast<int>(si), 0, shots, threads);
-                const long long fz = runSector(code.z_errors, code.n, sigma, decoder == "analog", seed, d,
-                                               static_cast<int>(si), 1, shots, threads);
+                const SectorCounts cx = runSector(code.x_errors, code.n, sigma, decoder == "analog", algo, bp_iters,
+                                                  seed, d, static_cast<int>(si), 0, shots, threads);
+                const SectorCounts cz = runSector(code.z_errors, code.n, sigma, decoder == "analog", algo, bp_iters,
+                                                  seed, d, static_cast<int>(si), 1, shots, threads);
+                const long long fx = cx.fail, fz = cz.fail;
                 const double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
                 double lo, hi;
                 wilson(fx, shots, lo, hi);
                 const double dbv = -10.0 * std::log10(2.0 * sigma * sigma);
                 csv << d << ',' << sigma << ',' << dbv << ',' << decoder << ',' << shots << ',' << seed << ','
                     << fx << ',' << fz << ',' << double(fx) / shots << ',' << lo << ',' << hi << ','
-                    << double(fz) / shots << ',' << double(fx + fz) / (2.0 * shots) << ',' << secs << '\n';
+                    << double(fz) / shots << ',' << double(fx + fz) / (2.0 * shots) << ',' << secs << ',' << algoName(algo)
+                    << ',' << cx.nonconv + cz.nonconv << '\n';
                 std::cerr << "d=" << d << " sigma=" << sigma << " LER_X=" << double(fx) / shots
                           << " LER_Z=" << double(fz) / shots << " (" << secs << " s)\n";
             }
@@ -272,7 +297,8 @@ int main(int argc, char** argv) {
         const double total = std::chrono::duration<double>(std::chrono::steady_clock::now() - t_all).count();
         std::string manifest = out.substr(0, out.find_last_of('.')) + ".json";
         std::ofstream js(manifest);
-        js << "{\n  \"tool\": \"lidmas_gkp\",\n  \"decoder\": \"" << decoder << "\",\n  \"shots\": " << shots
+        js << "{\n  \"tool\": \"lidmas_gkp\",\n  \"decoder\": \"" << decoder << "\",\n  \"algo\": \""
+           << algoName(algo) << "\",\n  \"bp_iters\": " << bp_iters << ",\n  \"shots\": " << shots
            << ",\n  \"seed\": " << seed << ",\n  \"threads\": " << threads << ",\n  \"block_size\": " << kBlock
            << ",\n  \"matching\": \"PyMatching sparse blossom (C++)\",\n  \"wall_seconds\": " << total
            << ",\n  \"model\": \"code-capacity surface-GKP, iid Gaussian shifts, ideal GKP syndrome\","

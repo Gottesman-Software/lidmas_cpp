@@ -107,3 +107,25 @@ def test_rounds_rejected_for_code_capacity():
     c = base()
     c["program"]["rounds"] = 3
     assert any("program.rounds" in e for e in validate(c).errors)
+
+
+@pytest.mark.parametrize("algo", ["uf", "bp", "bpm"])
+def test_graph_decoders_compile_to_cpp_only(algo):
+    c = phenom()
+    c["decoder"]["name"] = algo
+    assert any("cpp engine only" in e for e in validate(c).errors)
+    c["execution"]["engine"] = "cpp"
+    assert validate(c).ok
+    assert f"--algo={algo}" in compile_plan(c)["command"]
+
+
+def test_bp_iters_validation_and_mwpm_command_unchanged():
+    c = phenom()
+    c["execution"]["engine"] = "cpp"
+    assert not any(a.startswith("--algo") for a in compile_plan(c)["command"])
+    c["decoder"]["bp_iters"] = 20
+    assert any("bp_iters" in e for e in validate(c).errors)
+    c["decoder"]["name"] = "bpm"
+    assert "--bp-iters=20" in compile_plan(c)["command"]
+    c["decoder"]["bp_iters"] = 0
+    assert any("positive integer" in e for e in validate(c).errors)

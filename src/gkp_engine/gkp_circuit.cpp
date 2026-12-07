@@ -36,6 +36,7 @@
 #endif
 
 #include "gkp_common.h"
+#include "gkp_decoders.h"
 
 namespace lidmas_gkp {
 namespace {
@@ -428,8 +429,11 @@ EdgeList spaceTimeGraph(const std::vector<std::vector<int>>& cod, int n, int m, 
 class SectorDecoder {
    public:
     SectorDecoder(const EdgeList& el, int n, int m, int rounds, const std::vector<double>& w_data,
-                  const std::vector<double>& w_syn, bool analog, Weights kind)
+                  const std::vector<double>& w_syn, bool analog, Weights kind, Algo algo = Algo::MWPM,
+                  int bp_iters = 30)
         : n_(n), m_(m), rounds_(rounds), analog_(analog), kind_(kind), w_(el.size()) {
+        if (kind == Weights::NEGLOG && (algo == Algo::BP || algo == Algo::BPM))
+            throw std::invalid_argument("belief propagation needs --weights=llr");
         sd_.resize(static_cast<size_t>(rounds) * n);
         ss_.resize(static_cast<size_t>(rounds - 1) * m);
         for (size_t i = 0; i < sd_.size(); ++i) sd_[i] = std::max(w_data[i], 1e-9);
@@ -441,9 +445,7 @@ class SectorDecoder {
         } else {
             std::fill(w_.begin(), w_.end(), 1.0);
         }
-        graph_ = std::make_unique<pm::UserGraph>(makeUserGraph(el, w_));
-        mwpm_ = &graph_->get_mwpm();
-        if (analog) inplace_ = std::make_unique<InPlaceEdgeWeights>(el, *mwpm_);
+        dec_ = std::make_unique<GraphDecoder>(el, algo, w_, analog, bp_iters);
         bits_.resize(static_cast<size_t>(rounds) * m);
     }
 
@@ -466,41 +468,40 @@ class SectorDecoder {
                 w_[i] = edgeWeight(flipProb4(roundResidual(data[i], kSqrtPi), sd_[i]), kind_);
             for (size_t i = 0; i < ss_.size(); ++i)
                 w_[sd_.size() + i] = edgeWeight(flipProb4(roundResidual(syn[i], kSqrtPi), ss_[i]), kind_);
-            inplace_->set(w_);
+            dec_->setWeights(w_);
         }
-        auto res = pm::decode_detection_events_for_up_to_64_observables(*mwpm_, events_);
-        return static_cast<int>(res.obs_mask & 1ULL) ^ actual;
+        return dec_->decode(events_) ^ actual;
     }
+
+    long long nonConverged() const { return dec_->nonConverged(); }
 
    private:
     int n_, m_, rounds_;
     bool analog_;
     Weights kind_;
     std::vector<double> sd_, ss_, w_;
-    std::unique_ptr<pm::UserGraph> graph_;
-    pm::Mwpm* mwpm_ = nullptr;
-    std::unique_ptr<InPlaceEdgeWeights> inplace_;
+    std::unique_ptr<GraphDecoder> dec_;
     std::vector<uint8_t> bits_;
     std::vector<uint64_t> events_;
 };
 
 struct PointCounts {
-    long long fx = 0, fz = 0;
+    long long fx = 0, fz = 0, nonconv = 0;
 };
 
 PointCounts runPoint(const Layout& L, const Record& widths, double sg, double sc, bool analog, Weights kind,
-                     uint64_t seed, int point, long long shots, int block, int threads) {
+                     Algo algo, int bp_iters, uint64_t seed, int point, long long shots, int block, int threads) {
     const int rounds = L.d + 1;
     const EdgeList gz = spaceTimeGraph(L.z_of_data, L.n, L.m, rounds);
     const EdgeList gx = spaceTimeGraph(L.x_of_data, L.n, L.m, rounds);
     const long long nblocks = (shots + block - 1) / block;
-    long long fx = 0, fz = 0;
+    long long fx = 0, fz = 0, nonconv = 0;
 #ifdef LIDMAS_OPENMP_ENABLED
-#pragma omp parallel num_threads(threads) reduction(+ : fx, fz)
+#pragma omp parallel num_threads(threads) reduction(+ : fx, fz, nonconv)
 #endif
     {
-        SectorDecoder dz(gz, L.n, L.m, rounds, widths.data_q, widths.syn_z, analog, kind);
-        SectorDecoder dx(gx, L.n, L.m, rounds, widths.data_p, widths.syn_x, analog, kind);
+        SectorDecoder dz(gz, L.n, L.m, rounds, widths.data_q, widths.syn_z, analog, kind, algo, bp_iters);
+        SectorDecoder dx(gx, L.n, L.m, rounds, widths.data_p, widths.syn_x, analog, kind, algo, bp_iters);
         Sampler smp(2 * L.n + 2 * L.m);
         Record rec;
         rec.init(rounds, L.n, L.m);
@@ -518,8 +519,9 @@ PointCounts runPoint(const Layout& L, const Record& widths, double sg, double sc
                 fz += dx.decode(rec.data_p, rec.syn_x, rec.final_p);
             }
         }
+        nonconv += dz.nonConverged() + dx.nonConverged();
     }
-    return {fx, fz};
+    return {fx, fz, nonconv};
 }
 
 // ---------------------------------------------------------------------------
@@ -612,10 +614,12 @@ int runCircuitLevel(int argc, char** argv) {
 #endif
     const std::string widths_out = argValue(argc, argv, "widths-out", "");
     const Weights kind = wname == "neglog" ? Weights::NEGLOG : Weights::LLR;
+    const Algo algo = parseAlgo(argValue(argc, argv, "algo", "mwpm"));
+    const int bp_iters = std::stoi(argValue(argc, argv, "bp-iters", "30"));
 
     std::ofstream csv(out);
     csv << "d,sigma_gkp,sigma,db_gkp,decoder,shots,seed,fail_x,fail_z,ler_mean,ler_lo,ler_hi,cpu_seconds,"
-           "seconds\n";
+           "seconds,algo,nonconv\n";
     csv << std::setprecision(10);
     const auto t_all = std::chrono::steady_clock::now();
     for (int d : ds) {
@@ -629,7 +633,7 @@ int runCircuitLevel(int argc, char** argv) {
                 writeWidths(base + "-d" + std::to_string(d) + "-p" + std::to_string(i) + ".csv", L, widths, sgs[i],
                             scs[i]);
             }
-            const PointCounts pc = shots > 0 ? runPoint(L, widths, sgs[i], scs[i], decoder == "analog", kind, seed,
+            const PointCounts pc = shots > 0 ? runPoint(L, widths, sgs[i], scs[i], decoder == "analog", kind, algo, bp_iters, seed,
                                                         static_cast<int>(i), shots, block, threads)
                                              : PointCounts{};
             const double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
@@ -640,7 +644,7 @@ int runCircuitLevel(int argc, char** argv) {
             const double dbv = -10.0 * std::log10(2.0 * sgs[i] * sgs[i]);
             csv << d << ',' << sgs[i] << ',' << scs[i] << ',' << dbv << ',' << decoder << ',' << shots << ',' << seed
                 << ',' << pc.fx << ',' << pc.fz << ',' << (shots > 0 ? double(k) / (2.0 * shots) : 0.0) << ','
-                << lo << ',' << hi << ',' << cpu << ',' << secs << '\n';
+                << lo << ',' << hi << ',' << cpu << ',' << secs << ',' << algoName(algo) << ',' << pc.nonconv << '\n';
             csv.flush();
             std::cerr << "d=" << d << " sigma_gkp=" << sgs[i] << " sigma=" << scs[i] << " fail_x=" << pc.fx
                       << " fail_z=" << pc.fz << " (" << secs << " s)\n";
@@ -650,7 +654,8 @@ int runCircuitLevel(int argc, char** argv) {
     std::ofstream js(out.substr(0, out.find_last_of('.')) + ".json");
     js << "{\n  \"tool\": \"lidmas_gkp\",\n  \"noise\": \"circuit_level\",\n"
        << "  \"model\": \"circuit-level surface-GKP (Noh & Chamberland 2020, App. B)\",\n"
-       << "  \"decoder\": \"" << decoder << "\",\n  \"weights\": \""
+       << "  \"decoder\": \"" << decoder << "\",\n  \"algo\": \"" << algoName(algo)
+       << "\",\n  \"bp_iters\": " << bp_iters << ",\n  \"weights\": \""
        << (kind == Weights::LLR ? "log((1-p)/p)" : "-log p") << ", exact widths from covariance propagation\",\n"
        << "  \"order\": \"" << order << "\",\n  \"shots\": " << shots << ",\n  \"seed\": " << seed
        << ",\n  \"threads\": " << threads << ",\n  \"block_size\": " << block
