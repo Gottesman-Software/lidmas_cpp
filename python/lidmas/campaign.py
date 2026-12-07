@@ -17,6 +17,11 @@ Campaign = (Program, Physics, Decoder, Execution, Record):
     #       "grid": {"squeezing_db": [..] | {"range": [..]}, "eta": [..] | {"range": [..]}}
     #     sigma_data = sqrt(sigma_sq^2 + sigma_loss^2); sigma_meas = sigma_sq (ancilla)
     #   "physics.sigma_meas": fixed measurement width for parameterization "sigma"
+    #   "program.noise_model": "circuit_level" with "program.code": "rotated_surface"
+    #     (circuit and noise model of Noh & Chamberland 2020, d noisy rounds + 1 ideal);
+    #     the physics value sets the GKP-state width sigma_gkp; circuit noise per time
+    #     step comes from "physics.sigma_circuit" (number or "same") or, with
+    #     parameterization "squeezing_loss", from the loss: sigma_c^2 = (1-eta)/eta.
     "decoder":   {"name": "mwpm", "mode": "hard" | "analog", "prior": "matched"},
     "execution": {"engine": "reference" | "cpp", "shots": 10000, "seed": 1,
                   "threads": 8, "tier": "T0" | "T1" | "T2" | "T3"},
@@ -46,8 +51,8 @@ IR_VERSION = "0.2"
 SUPPORTED_VERSIONS = {"0.1", "0.2"}
 CONVENTIONS = "vac1/2;sdb=-10log10(D2);s2=D2/2"
 SUPPORTED = {
-    "code": {"planar_surface"},
-    "noise_model": {"code_capacity", "phenomenological"},
+    "code": {"planar_surface", "rotated_surface"},
+    "noise_model": {"code_capacity", "phenomenological", "circuit_level"},
     "parameterization": {"sigma", "squeezing_db", "loss", "squeezing_loss"},
     "decoder": {"mwpm"},
     "mode": {"hard", "analog"},
@@ -111,9 +116,25 @@ def _axis_values(axis) -> list[float]:
     return [float(v) for v in axis]
 
 
-def physics_points(phys: dict) -> list[dict]:
-    """Expand the physics block into points with sigma (data) and sigma_meas."""
+def physics_points(phys: dict, noise_model: str = "code_capacity") -> list[dict]:
+    """Expand the physics block into points with sigma (data) and sigma_meas.
+
+    For circuit-level noise, points carry sigma_gkp and sigma_circuit instead.
+    """
     param = phys["parameterization"]
+    if noise_model == "circuit_level":
+        pts = []
+        if param == "squeezing_loss":
+            for s_db in _axis_values(phys["grid"]["squeezing_db"]):
+                for eta in _axis_values(phys["grid"]["eta"]):
+                    pts.append(dict(value=[s_db, eta], sigma_gkp=to_sigma("squeezing_db", s_db),
+                                    sigma_circuit=to_sigma("loss", eta)))
+            return pts
+        sc = phys.get("sigma_circuit", 0.0)
+        for v in physics_values(phys):
+            sg = to_sigma(param, v)
+            pts.append(dict(value=v, sigma_gkp=sg, sigma_circuit=sg if sc == "same" else float(sc)))
+        return pts
     if param == "squeezing_loss":
         pts = []
         for s_db in _axis_values(phys["grid"]["squeezing_db"]):
@@ -206,6 +227,31 @@ def validate(c: dict) -> Report:
             rep.err("$.program.rounds", "must be a positive integer")
     elif "rounds" in pr:
         rep.err("$.program.rounds", "only meaningful for phenomenological noise")
+    code = pr.get("code")
+    circ = noise == "circuit_level"
+    if circ:
+        if v01:
+            rep.err("$.program.noise_model", "circuit_level noise requires ir_version 0.2")
+        if code is not None and code != "rotated_surface":
+            rep.err("$.program.code", "circuit_level noise is defined for the rotated surface code")
+        if engine is not None and engine != "reference":
+            rep.err("$.execution.engine", "circuit_level noise currently runs on the reference engine only")
+        if param == "loss":
+            rep.err("$.physics.parameterization",
+                    "circuit_level noise needs a GKP width; use sigma, squeezing_db or squeezing_loss")
+        if isinstance(ds, list):
+            for i, d in enumerate(ds):
+                if isinstance(d, int) and not isinstance(d, bool) and d % 2 == 0:
+                    rep.err(f"$.program.distances[{i}]", "the rotated layout needs odd distances")
+    elif code == "rotated_surface":
+        rep.err("$.program.code", "rotated_surface is only implemented for circuit_level noise")
+    if "sigma_circuit" in ph:
+        sc = ph["sigma_circuit"]
+        if not circ or param == "squeezing_loss":
+            rep.err("$.physics.sigma_circuit",
+                    "only allowed with circuit_level noise and parameterization sigma or squeezing_db")
+        elif sc != "same" and (isinstance(sc, bool) or not isinstance(sc, (int, float)) or not 0 <= sc < 1):
+            rep.err("$.physics.sigma_circuit", "must be a number in [0, 1) or 'same'")
     if "sigma_meas" in ph:
         sm = ph["sigma_meas"]
         if noise != "phenomenological" or param != "sigma":
@@ -283,11 +329,21 @@ def compile_plan(c: dict, cpp_binary: str = "build-thesis/lidmas_gkp") -> dict:
     if not rep.ok:
         raise ValueError("invalid campaign:\n  " + "\n  ".join(rep.errors))
     ph, ex, pr = c["physics"], c["execution"], c["program"]
-    pts = physics_points(ph)
+    pts = physics_points(ph, pr["noise_model"])
     out = Path(c["record"]["out_dir"]) / f"{c['name']}.csv"
     d_arg = ",".join(str(d) for d in pr["distances"])
-    s_arg = ",".join(f"{p['sigma']:.10g}" for p in pts)
+    s_arg = ",".join(f"{p['sigma']:.10g}" for p in pts if "sigma" in p)
     phenom = pr["noise_model"] == "phenomenological"
+    if pr["noise_model"] == "circuit_level":
+        cmd = [sys.executable, "-m", "lidmas.gkp_circuit", "--d", d_arg,
+               "--sigma-gkp", ",".join(f"{p['sigma_gkp']:.10g}" for p in pts),
+               "--sigma", ",".join(f"{p['sigma_circuit']:.10g}" for p in pts),
+               "--shots", str(ex["shots"]), "--decoder", c["decoder"]["mode"],
+               "--seed", str(ex["seed"]), "--workers", str(ex.get("threads", 1)), "--out", str(out)]
+        return dict(campaign_hash=canonical_hash(c), ir_version=c["ir_version"], tier=ex["tier"],
+                    noise_model=pr["noise_model"],
+                    points=[dict(d=d, **p) for d in pr["distances"] for p in pts],
+                    command=cmd, output_csv=str(out), warnings=rep.warnings)
     if ex["engine"] == "cpp":
         cmd = [cpp_binary, f"--d={d_arg}", f"--sigma={s_arg}", f"--shots={ex['shots']}",
                f"--decoder={c['decoder']['mode']}", f"--seed={ex['seed']}",

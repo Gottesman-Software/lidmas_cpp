@@ -1,0 +1,76 @@
+{
+  "tool": "lidmas.gkp_circuit",
+  "model": "circuit-level surface-GKP (Noh & Chamberland 2020, App. B)",
+  "decoder": "hard",
+  "weights": "log((1-p)/p), widths from linear calibration pass",
+  "order": "br_tl",
+  "shots": 100000,
+  "block": 50000,
+  "seed": 73,
+  "workers": 20,
+  "wall_seconds": 108.571,
+  "argv": [
+    "--d",
+    "7,9,11,13",
+    "--sigma-gkp",
+    "0.154,0.158,0.162,0.166,0.17",
+    "--sigma",
+    "0,0,0,0,0",
+    "--shots",
+    "100000",
+    "--decoder",
+    "hard",
+    "--seed",
+    "73",
+    "--workers",
+    "20",
+    "--out",
+    "results/thesis_circuit/circuit-crossing-hard.csv"
+  ],
+  "conventions": "vacuum variance 1/2; s_dB=-10log10(2 sigma_gkp^2)",
+  "campaign": {
+    "ir_version": "0.2",
+    "name": "circuit-crossing-hard",
+    "program": {
+      "code": "rotated_surface",
+      "distances": [
+        7,
+        9,
+        11,
+        13
+      ],
+      "noise_model": "circuit_level",
+      "sectors": [
+        "X",
+        "Z"
+      ]
+    },
+    "physics": {
+      "parameterization": "sigma",
+      "range": [
+        0.154,
+        0.17,
+        0.004
+      ],
+      "sigma_circuit": 0,
+      "conventions": "vac1/2;sdb=-10log10(D2);s2=D2/2"
+    },
+    "decoder": {
+      "name": "mwpm",
+      "mode": "hard",
+      "prior": "matched"
+    },
+    "execution": {
+      "engine": "reference",
+      "shots": 100000,
+      "seed": 73,
+      "threads": 20,
+      "tier": "T2"
+    },
+    "record": {
+      "out_dir": "results/thesis_circuit"
+    }
+  },
+  "campaign_hash": "f85a5c1fcd283ca95c1f7ec01f5fa328866493426e68a9662bd671f7c02c05c6",
+  "ir_version": "0.2"
+}
