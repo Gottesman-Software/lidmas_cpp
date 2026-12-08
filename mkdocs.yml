@@ -46,6 +46,7 @@ nav:
   - Math Notes (Detailed): lidmas-math-lecture.md
   - Reproducibility & Citation: reproducibility-citation.md
   - Releases:
+      - v1.3.0: releases/v1.3.0.md
       - v1.2.0-rc.2: releases/v1.2.0-rc.2.md
       - v1.2.0-rc.1: releases/v1.2.0-rc.1.md
   - Docs Tooling: readthedocs-setup.md

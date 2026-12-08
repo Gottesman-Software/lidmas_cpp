@@ -11,141 +11,133 @@
   <img src="https://img.shields.io/github/license/Gottesman-Software/lidmas_cpp?color=black" />
 </p>
 
-LiDMaS+ is an open-source CLI toolkit for reproducible quantum error-correction simulation, decoder benchmarking, and hardware-to-decoder replay. This exists to make QEC experiments reproducible, scriptable, and directly comparable across codes, decoders, and hardware data pipelines.
+LiDMaS+ is an open-source toolkit for reproducible quantum error-correction simulation, with a focus on Gottesman–Kitaev–Preskill (GKP) codes. It takes a QEC experiment from a single JSON description, through a physical noise model and its digitization, to a decoder and a statistically sound logical error rate, and records enough metadata to rerun every result exactly.
 
-Current coverage:
+## What is in LiDMaS+
 
-- **Correction code engines**: Surface, CSS family (including custom CSS specs/matrices, repetition, and Shor), and LDPC.
-- **GKP support**: Available in current CLI flows as hybrid/native Surface workflows (`--mode=hybrid` and `--mode=gkp`), i.e., CV/GKP behavior integrated into Surface-mode experiments.
-- **Decoders**: `mwpm` (exact blossom matching), `uf`, `bp`, and `stub`. (`neural_mwpm` is retired: it assumed the pre-repair lattice; see `docs/thesis-validation-findings.md`.)
-- **Targeted hardware providers**: IBM Quantum (live superconducting telemetry), Rigetti/Ankaa workflows (replay), and Xanadu datasets (Aurora/QCA/GKP replay).
-- **Quantum software stacks**: Qiskit IBM Runtime, PennyLane, Qiskit, Cirq, and planned Qibo/Qibolab integration.
+- **Surface-GKP simulation.** Planar and rotated surface codes whose physical qubits are GKP modes under Gaussian displacement noise, with **code-capacity**, **phenomenological** (repeated noisy rounds) and **circuit-level** noise, and **hard** or **analog** (soft-information) decoding. Two independent implementations: a compact Python **reference simulator** (`lidmas.gkp_reference`) and an optimized **C++ engine** (`lidmas_gkp`, OpenMP) that agree at matched points.
+- **Campaign IR.** A versioned JSON format (v0.1–v0.3) for complete campaigns: code, distances, noise model, physical parameters (σ, squeezing in dB, squeezing–loss grids), decoder and execution settings. The front end validates a campaign with path-level errors, compiles it into an inspectable run plan, and identifies it by a SHA-256 content hash.
+- **Logical circuits of GKP qubits** (IR v0.3). Preparation, Clifford gates (H, S, X, Z, CNOT, CZ), Steane- and Knill-type correction rounds, and measurement; the compiler derives the deterministic outcome parities from a stabilizer tableau and scores every shot against them.
+- **Decoders.** Minimum-weight perfect matching (exact on every instance), union-find, belief propagation, and belief-matching, on the same sector or space-time graphs.
+- **LLM4QEC.** A propose–verify loop in which a language-model agent proposes campaigns that run only after IR validation and budget checks, with classical baselines for comparison.
+- **Hardware tolerance budgets.** Squeezing and loss required to reach target logical error rates, from fits checked by direct simulation up to distance 21.
+- **General QEC engines and replay.** Surface, CSS (custom matrices, repetition, Shor) and LDPC engines in the `lidmas` CLI, and hardware-to-decoder replay for IBM, Rigetti and Xanadu data (see [Hardware Integrations](#hardware-integrations)).
 
-It provides:
-
-- a unified CLI for running simulation and replay workflows,
-- deterministic runs with explicit seed control,
-- reusable examples for thresholds, replay, and analysis outputs.
-
-If you need the full technical depth, use the published [LiDMaS+ docs](https://gottesman-software.github.io/lidmas_cpp/)
-
-## Statement of Need
-
-Quantum error-correction studies are often hard to reproduce across teams because workflows, decoder settings, and data formats vary across scripts and hardware sources.
-
-LiDMaS+ addresses this by giving researchers and engineers a single CLI and repeatable workflow surface for:
-
-- deterministic simulation runs,
-- consistent decoder comparison,
-- hardware-to-decoder replay and artifact generation.
-
-## Model-Exact Scope
-
-Let a run scope be
-
-`S ∈ 𝒮, S = (C, D, M, Θ, σ, I, V)`
-
-where:
-- `C`: code family/configuration,
-- `D`: decoder set,
-- `M`: execution mode,
-- `Θ`: algorithm/hyperparameter settings,
-- `σ`: seed and stochastic controls,
-- `I`: input stream or dataset identity,
-- `V`: executable/version identity.
-
-Define the run key as:
-
-`K(S) = H(ser(S))`
-
-for a canonical serializer `ser` and collision-resistant hash `H`. LiDMaS stores `K(S)` with each result artifact.
-
-Proposition:
-`∀ S₁,S₂ ∈ 𝒮, S₁ ≠ S₂ ⇒ Pr[K(S₁) ≠ K(S₂)] ≥ 1 − ε` for negligible `ε`.
-
-So, except with negligible probability, artifacts from `S₁` and `S₂` are scope-distinct.
-
-Proof sketch:
-1. `S₁ ≠ S₂ ⇒ ser(S₁) ≠ ser(S₂)` (canonical serialization is injective on scope tuples).
-2. `∀ x ≠ y, Pr[H(x)=H(y)] ≤ ε` by collision resistance.
-3. Substitute `x=ser(S₁), y=ser(S₂)`: `Pr[K(S₁)=K(S₂)] ≤ ε`, hence `Pr[K(S₁)≠K(S₂)] ≥ 1−ε`.
-
-## Design-to-Result Workflow
-
-Let experiment design be `E = (C, D, 𝒩, T, σ)`.
-
-Define scoped execution and outputs as:
-`S = (E, M, Θ, I, V), K = H(ser(S)), R = Φ(S), A = (K, R, μ)`.
-
-Pipeline:
-`E →[encode in CLI] S →[Φ (simulate/replay)] R →[persist with K] A →[analyze] Δ →[rerun with S] R′ →[‖R − R′‖ ≤ τ] validated results`
-
-Step map:
-1. Specify `E`.
-2. Encode `S` in `lidmas ...` arguments.
-3. Execute `Φ` in the selected mode.
-4. Persist `A=(K,R,μ)`.
-5. Compute comparison/analysis outputs `Δ`.
-6. Re-run to get `R′` and check `‖R − R′‖ ≤ τ`.
-7. Promote validated artifacts to reports/plots/paper bundles.
-
-![LiDMaS+ UI preview (active development)](docs/images/ui_active_development.png)
-
-UI status: under active development in Gottesman Studio, outside this repository. For stable workflows today, use the CLI (`lidmas`) below.
+Full documentation: [gottesman-software.github.io/lidmas_cpp](https://gottesman-software.github.io/lidmas_cpp/).
 
 ## Getting Started
 
 ### Prerequisites
 
-- C++20 compiler
-- CMake >= 3.16
-- Python 3.9+ (for PyPI install path and optional scripts)
-- Optional: OpenMP
-- Optional: CUDA toolkit (GPU sampling path)
+- C++20 compiler and CMake ≥ 3.16
+- Python 3.9+
+- Optional: OpenMP (multi-threading), CUDA toolkit (GPU sampling in `lidmas`)
 
-### Installation
-
-Install from PyPI:
+### Install from PyPI
 
 ```bash
-python -m pip install --upgrade lidmas
+python -m pip install --upgrade "lidmas[gkp]"
 ```
 
-This installs the `lidmas` CLI so you can run LiDMaS+ commands directly from your shell.
+This installs the `lidmas` CLI and the Python modules (`lidmas.gkp_reference`, `lidmas.campaign`, `lidmas.gkp_circuit`, `lidmas.gkp_logical`, `lidmas.llm4qec`); the `gkp` extra adds NumPy, SciPy and PyMatching, which the GKP modules need. The C++ engine `lidmas_gkp` is built from source.
 
-Or build from source:
+### Build from source
 
 ```bash
-cmake -S . -B build
-cmake --build build -j
+cmake -S . -B build-thesis -DCMAKE_BUILD_TYPE=Release -DLIDMAS_WITH_PYMATCHING=ON
+cmake --build build-thesis -j
 ```
 
-### Usage
+This builds `lidmas`, `lidmas_surface` and `lidmas_gkp`; the PyMatching option fetches PyMatching's sparse-blossom matcher for `lidmas_gkp`. Campaigns look for the engine at `build-thesis/lidmas_gkp`. For `lidmas` alone, `cmake -S . -B build && cmake --build build -j` is enough.
 
-Show available commands:
+### Check the installation
 
 ```bash
-lidmas --help
+./build-thesis/lidmas --selftest        # exact matching on random instances
+./build-thesis/lidmas --smoke
+./build-thesis/lidmas_gkp --self-test
+PYTHONPATH=python python -m pytest -q python/tests
 ```
 
-Run a quick smoke check:
+## Examples
+
+**A threshold scan on the C++ engine** (code capacity, analog decoding):
 
 ```bash
-lidmas --smoke
+./build-thesis/lidmas_gkp --d=5,7 --sigma=0.50:0.56:0.03 --shots=20000 \
+    --decoder=analog --seed=1 --out=scan.csv
 ```
 
-Run from source build (without PyPI install):
+Each row of `scan.csv` holds the distance, σ, the equivalent squeezing in dB, the failure counts and logical error rates with 95% intervals for both sectors, and the runtime. Other noise models use `--noise=phenomenological` or `--noise=circuit_level`; `--algo=uf|bp|bpm` selects another decoder.
+
+**The same scan on the reference simulator:**
 
 ```bash
-./build/lidmas --help
-./build/lidmas --smoke
+PYTHONPATH=python python -m lidmas.gkp_reference --d=5,7 --sigma=0.50:0.56:0.03 \
+    --shots=20000 --decoder=analog --seed=1 --out=scan_ref.csv
 ```
 
-For full examples and workflow guides:
+**A campaign.** A campaign is one JSON document:
 
-- [Getting-Started](https://gottesman-software.github.io/lidmas_cpp/getting-started/)
-- [CLI-reference](https://gottesman-software.github.io/lidmas_cpp/cli-reference/)
-- [Examples-workflows](https://gottesman-software.github.io/lidmas_cpp/examples-workflows/)
+```json
+{ "ir_version": "0.1",
+  "name": "code-capacity-analog-db",
+  "program":   { "code": "planar_surface", "distances": [5, 7, 9],
+                 "noise_model": "code_capacity", "sectors": ["X", "Z"] },
+  "physics":   { "parameterization": "squeezing_db", "range": [1.0, 3.0, 0.5],
+                 "conventions": "vac1/2;sdb=-10log10(D2);s2=D2/2" },
+  "decoder":   { "name": "mwpm", "mode": "analog", "prior": "matched" },
+  "execution": { "engine": "cpp", "shots": 10000, "seed": 7,
+                 "threads": 20, "tier": "T2" },
+  "record":    { "out_dir": "results/thesis_campaigns" } }
+```
+
+```bash
+PYTHONPATH=python python -m lidmas.campaign validate examples/thesis/campaigns/code_capacity_analog_db.json
+PYTHONPATH=python python -m lidmas.campaign plan     examples/thesis/campaigns/code_capacity_analog_db.json
+PYTHONPATH=python python -m lidmas.campaign run      examples/thesis/campaigns/code_capacity_analog_db.json
+```
+
+`validate` reports every error with its JSON path (for example `$.program.distances[0]: distance must be >= 3`); `plan` prints the points, the σ conversions, the engine command and the campaign hash without running anything; `run` executes the plan and writes the campaign, its hash and the IR version into the result manifest. More campaigns, including phenomenological, circuit-level and logical-circuit ones, are in [`examples/thesis/campaigns/`](examples/thesis/campaigns/).
+
+**LLM4QEC** (needs a local model served by [Ollama](https://ollama.com)):
+
+```bash
+PYTHONPATH=python python -m lidmas.llm4qec agent    --task cc-hard --trials 3 --model qwen3:32b
+PYTHONPATH=python python -m lidmas.llm4qec baseline --task cc-hard --method grid --trials 3
+PYTHONPATH=python python -m lidmas.llm4qec summary
+```
+
+## Validation
+
+Results are reported only after agreement with an independent reference:
+
+- **Closed forms.** Single-mode GKP flip probabilities, the code-capacity threshold of the hard-decision digitization (σ ≈ 0.5435), and closed-form logical error rates of single Steane and Knill correction rounds.
+- **Reference against C++.** The reference simulator and `lidmas_gkp` agree within sampling error at matched points for all three noise models.
+- **Against PyMatching.** The `lidmas` surface engine agrees with PyMatching on the same code in the Pauli, hybrid and GKP modes (d = 5, 9, 13).
+- **Self-tests and unit tests.** `lidmas --selftest` checks that matching is optimal on random instances; `lidmas_gkp --self-test` checks that MWPM, union-find and belief-matching correct every error of weight up to (d−1)/2 and that all decoders return valid corrections; the Python suite (111 tests) covers the IR, the simulators and the agreement tests.
+
+Scripts for all of these are in [`examples/thesis/`](examples/thesis/); validation notes are in [`docs/thesis-validation-findings.md`](docs/thesis-validation-findings.md).
+
+## Reproducibility
+
+- **Seeds.** Every run takes an explicit seed. In the GKP engines each block of shots is seeded by its identity, so results do not depend on the number of threads or worker processes.
+- **Campaign hash.** A campaign's hash is the SHA-256 digest of its canonical serialization (sorted keys, no whitespace): insensitive to formatting, sensitive to every value including the seed. It is stored with every result, so each result traces back to exactly one campaign.
+- **Manifests.** Each output CSV has a JSON manifest with the run settings (model, decoder, shots, seed, threads, conventions) and, for campaigns, the campaign document, its hash and the IR version.
+- **Archived results.** Summary tables and manifests of the thesis campaigns are under [`results/`](results/).
+
+## Repository Layout
+
+| Path | Contents |
+|---|---|
+| `src/`, `include/` | C++ sources: `lidmas` engines (`surface`, `css`, `ldpc`), decoders, `gkp_engine/` (`lidmas_gkp`) |
+| `python/lidmas/` | Reference simulator, campaign IR, logical circuits, LLM4QEC |
+| `python/tests/` | Python test suite |
+| `examples/thesis/` | Campaigns (`campaigns/`), validation, agreement, budget and figure scripts |
+| `examples/paper_runs/` | Workflows of the published studies (`paper_01`–`paper_05`) |
+| `hardware_integration/` | Hardware data converters and replay adapters |
+| `results/` | Archived summaries and manifests |
+| `docs/` | Documentation site sources and [release notes](docs/releases/) |
 
 ## Hardware Integrations
 
@@ -159,6 +151,10 @@ For full examples and workflow guides:
 
 Hardware Integration examples and commands are documented [here](https://gottesman-software.github.io/lidmas_cpp/hardware-integration/)
 
+## User Interface
+
+A graphical interface for LiDMaS+ is developed in Gottesman Studio, outside this repository; the CLI and the Python modules above are the stable interfaces.
+
 ## Contributing
 
 Bug reports, feature requests, and pull requests are welcome.
@@ -169,9 +165,7 @@ Bug reports, feature requests, and pull requests are welcome.
 
 ## Citation
 
-If you use LiDMaS+ in academic work, cite the software release used for your experiments (tag + commit hash).
-
-Paper reference (`paper_03`):
+If you use LiDMaS+, cite the software release you used; citation metadata is in [`CITATION.cff`](CITATION.cff) (GitHub: "Cite this repository"). For the hardware-to-decoder architecture, cite:
 
 ![paper_03 graphic](docs/images/paper_03_graphic.png)
 
