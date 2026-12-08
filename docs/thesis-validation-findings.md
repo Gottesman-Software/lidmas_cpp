@@ -106,3 +106,29 @@ Two further consequences for the legacy decoders:
   syndrome on 41% of shots at d = 5, p = 0.08 (unchanged by this batch);
   these shots are counted as failures. Plain BP has no threshold on the surface
   code (thesis Ch. 7).
+
+## Corrections to the publications (batch 11, 2026-12-08)
+
+`examples/thesis/erratum_runs.py` reruns every surface-code result of the two
+affected publications twice: with the release that produced them, at the
+published distances, grids, trials and seeds, and with the repaired engine
+(2·10⁴ shots per point). Results: `results/thesis_erratum/erratum.json`.
+Drafts: `docs/errata/fdp-2026-e70124-erratum.md` (Fortschr. Phys. article,
+release 1.2.0) and `docs/errata/arxiv-2603.25757-revision.md` (preprint,
+release 1.1.0, commit a1ec85e).
+
+* The published numbers reproduce from those releases, most of them exactly
+  (Pauli crossing median 0.0531 [0.0415, 0.0572], collapse 0.052 / ν = 1.35,
+  hybrid Table 3 and 7 means, Table 1 MWPM LER 0.2273).
+* Release 1.1.0 does not compile without CUDA (`runBatchTrialsCpu` is called
+  before it is declared); the rerun adds a forward declaration to a scratch
+  copy, nothing else.
+* **The gkp-mode measurement channel is not a consistent model.** It flips
+  syndrome bits once and decodes a single round, so the correction reproduces
+  a syndrome the error does not have and the corrected state is outside the
+  code space; the logical test of that residual is not meaningful. Its effect
+  grows with the number of checks: at σ = 0.20 with the published channels,
+  LER = 0.013, 0.027, 0.053 at d = 3, 5, 7, against 0.0064, 0.0010, 0.0002
+  with p_meas = 0 (repaired engine, MWPM). The engine still accepts
+  `--gkp_meas`; measurement errors belong in the repeated-round
+  (phenomenological or circuit-level) models.
