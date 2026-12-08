@@ -25,7 +25,9 @@ BASE_LOSS="${LIDMAS_GKP_LOSS:-0.005}"
 GKP_LOSS_MAP="${LIDMAS_GKP_LOSS_MAP:-}"
 
 IFS=',' read -r -a LEVELS <<< "${LEVELS_CSV}"
-COMPONENTS=(gate meas idle loss)
+# The measurement channel flips syndrome bits in a single decoding round; v3
+# excludes it (LIDMAS_ABLATION_COMPONENTS=gate,idle,loss).
+IFS=',' read -r -a COMPONENTS <<< "${LIDMAS_ABLATION_COMPONENTS:-gate,meas,idle,loss}"
 
 declare -a DECODERS=()
 while IFS= read -r decoder; do

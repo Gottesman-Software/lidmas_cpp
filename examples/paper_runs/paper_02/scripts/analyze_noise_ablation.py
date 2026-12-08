@@ -118,10 +118,15 @@ def main():
             )
 
     decoders = sorted(points_df["decoder"].unique().tolist())
-    fig, axes = plt.subplots(2, 2, figsize=(11.5, 8.0), sharex=False, sharey=True)
+    present = set(points_df["component"].unique().tolist())
+    components = [c for c in COMPONENT_ORDER if c in present]
+    ncols = 2 if len(components) == 4 else len(components)
+    nrows = 2 if len(components) == 4 else 1
+    fig, axes = plt.subplots(nrows, ncols, figsize=(5.75 * ncols, 4.0 * nrows), sharex=False, sharey=True,
+                             squeeze=False)
     axes = axes.flatten()
 
-    for i, component in enumerate(COMPONENT_ORDER):
+    for i, component in enumerate(components):
         ax = axes[i]
         sub_c = points_df[points_df["component"] == component]
         for decoder in decoders:
@@ -138,9 +143,10 @@ def main():
 
     handles, labels = axes[0].get_legend_handles_labels()
     if handles:
-        fig.legend(handles, labels, loc="upper center", ncol=max(1, min(4, len(labels))))
+        fig.legend(handles, labels, loc="lower center", ncol=max(1, min(4, len(labels))),
+                   bbox_to_anchor=(0.5, -0.02))
     fig.suptitle("Noise-Component Ablation (Native GKP)")
-    fig.tight_layout(rect=(0, 0, 1, 0.96))
+    fig.tight_layout(rect=(0, 0.06, 1, 0.95))
 
     out_prefix = Path(args.out_prefix)
     out_prefix.parent.mkdir(parents=True, exist_ok=True)

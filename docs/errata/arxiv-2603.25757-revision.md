@@ -137,3 +137,35 @@ key lever; the MWPM/UF ranking and effect size; all neural-guided results.
 > (github.com/Gottesman-Software/lidmas_cpp, release [tag, DOI]) without the
 > single-round measurement channel. The parallelization results and the
 > reporting recommendations are unaffected.
+
+## Decision and v3 (2026-12-08)
+
+Option 1 was chosen: the preprint is unpublished, so it is corrected in place
+with a v3 replacement. The v3 source is kept outside this repository
+(`arxiv-2603.25757-v3/`, with the v2 source alongside). Its results come from
+`examples/paper_runs/paper_02/run_v3.sh` (repaired engine, MWPM/UF/BP,
+p_meas = 0, σ ∈ [0.05, 0.65], 2·10⁴ trials per point); summary tables are in
+`results/thesis_erratum/paper02_v3/`.
+
+Principal v3 results:
+
+* Pauli calibration, d = 3, 5, 7: crossing median p_c = 0.0958 (MWPM) and
+  0.0963 (UF), consistent with 0.103.
+* Native GKP crossings (bootstrap medians, 2000/2000 valid): MWPM 0.513 and
+  0.518, UF 0.516 and 0.515; dense window 0.511/0.524 and 0.514/0.510. The
+  per-sector flip probability with the gate, idle and loss channels predicts
+  σ_th ≈ 0.527 for large d.
+* Pareto at d = 5, σ = 0.50: UF 2.75 s / 0.211, MWPM 3.10 s / 0.196, BP 20.3 s /
+  0.985 (65% of BP corrections invalid).
+* MWPM − UF = −0.0053, 5–95% interval [−0.0066, −0.0040].
+* Ablation slopes at σ = 0.50: gate 4.40, idle 4.36, loss 2.78 (MWPM).
+* Threading, 4 threads: Pauli 1.78×, GKP 1.60×; mean |ΔLER| 0.0032 and 0.0028,
+  within sampling noise.
+
+Workflow changes made for v3: the default decoder set no longer includes the
+retired `neural_mwpm`; the ablation components are configurable
+(`LIDMAS_ABLATION_COMPONENTS`); the crossing bootstrap ignores points where
+both curves are saturated at 0 or 1 (BP otherwise produced a spurious
+"crossing" at the edge of the window); the distance-gain heatmap uses a
+diverging log scale centred on 1 and greys out cells with fewer than 10
+failures; the ablation legend no longer overlaps the title.
