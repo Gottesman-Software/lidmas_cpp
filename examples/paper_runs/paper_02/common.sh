@@ -27,7 +27,8 @@ paper_neural_model_path() {
 }
 
 paper_default_decoder_csv() {
-  echo "mwpm,uf,bp,neural_mwpm"
+  # neural_mwpm is retired (it assumes the pre-repair lattice).
+  echo "mwpm,uf,bp"
 }
 
 paper_resolve_decoders() {

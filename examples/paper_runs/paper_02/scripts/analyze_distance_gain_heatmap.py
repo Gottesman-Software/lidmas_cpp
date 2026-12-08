@@ -24,8 +24,19 @@ def _fmt(v):
     return f"{x:.6g}"
 
 
+MIN_FAILURES = 10  # cells whose failure counts are below this are greyed out
+
+
 def _heatmap(ax, mat, row_labels, col_labels, title):
-    im = ax.imshow(mat, aspect="auto", cmap="viridis")
+    # Diverging log scale centred on 1: gain > 1 (distance helps) in blue,
+    # gain < 1 (distance hurts) in red.
+    finite = mat[np.isfinite(mat) & (mat > 0)]
+    span = float(np.max(np.abs(np.log10(finite)))) if finite.size else 1.0
+    span = max(span, 0.1)
+    cmap = plt.get_cmap("RdBu").copy()
+    cmap.set_bad("0.85")
+    norm = matplotlib.colors.LogNorm(vmin=10 ** -span, vmax=10 ** span)
+    im = ax.imshow(np.ma.masked_invalid(mat), aspect="auto", cmap=cmap, norm=norm)
     ax.set_title(title)
     ax.set_yticks(np.arange(len(row_labels)))
     ax.set_yticklabels(row_labels)
@@ -107,16 +118,18 @@ def main():
             for j, sigma in enumerate(sigmas):
                 point = sub[sub["sigma"] == sigma]
                 by_d = {int(r["distance"]): float(r["ler"]) for _, r in point.iterrows()}
+                fails = {int(r["distance"]): float(r["ler"]) * float(r["trials"]) for _, r in point.iterrows()}
                 low = by_d.get(d_low, math.nan)
                 high = by_d.get(d_high, math.nan)
-                if not math.isnan(low) and not math.isnan(high) and high > 0.0:
+                if (not math.isnan(low) and not math.isnan(high) and high > 0.0
+                        and min(fails.get(d_low, 0.0), fails.get(d_high, 0.0)) >= MIN_FAILURES):
                     mat[i, j] = low / high
 
         im = _heatmap(axes[ax_idx], mat, decoders, sigmas, f"Gain LER(d={d_low}) / LER(d={d_high})")
         cbar = fig.colorbar(im, ax=axes[ax_idx], fraction=0.046, pad=0.04)
-        cbar.set_label("Gain ratio")
+        cbar.set_label("Gain ratio (log scale)")
 
-    fig.suptitle("Distance-Gain Heatmaps")
+    fig.suptitle(f"Distance-Gain Heatmaps (grey: fewer than {MIN_FAILURES} failures)")
     fig.tight_layout()
 
     out_prefix = Path(args.out_prefix)

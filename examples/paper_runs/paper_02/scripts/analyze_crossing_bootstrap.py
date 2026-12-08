@@ -27,7 +27,12 @@ def _fmt(value):
 
 
 def _estimate_crossing(sigmas, y_low, y_high):
+    y_low = np.asarray(y_low, dtype=float)
+    y_high = np.asarray(y_high, dtype=float)
     diff = y_low - y_high
+    # Both curves at 0 or both at 1 is saturation, not a crossing.
+    saturated = ((y_low <= 0.0) & (y_high <= 0.0)) | ((y_low >= 1.0) & (y_high >= 1.0))
+    diff = np.where(saturated, np.nan, diff)
     for i in range(len(sigmas) - 1):
         d0 = diff[i]
         d1 = diff[i + 1]
