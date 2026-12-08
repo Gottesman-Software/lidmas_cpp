@@ -10,6 +10,7 @@ Writes:
   circuit_threshold.pdf   Ch6  circuit-level thresholds (RESULTS_DIR/thesis_circuit/circuit-threshold-*.csv)
   thread_scaling.pdf      Ch8  speedup vs threads (RESULTS_DIR/thesis_gkp_validation/cpp_thread_scaling.csv,
                                plus cpp_thread_scaling_inplace.csv: analog with in-place weights, median of reps)
+  mpi_scaling.pdf         Ch8  MPI strong and weak scaling (RESULTS_DIR/thesis_mpi, from bench_mpi.py)
 """
 from __future__ import annotations
 
@@ -347,6 +348,39 @@ def thread_scaling(out: Path, path: Path, inplace: Path | None = None) -> None:
     plt.close(fig)
 
 
+def mpi_scaling(out: Path, folder: Path) -> None:
+    strong = list(csv.DictReader((folder / "mpi_strong.csv").open()))
+    weak = list(csv.DictReader((folder / "mpi_weak.csv").open()))
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(7.0, 3.0))
+    p = np.array([int(r["ranks"]) for r in strong if r["decoder"] == "hard"])
+    ax.plot(p, p, ":", color=GREY, lw=1, label="ideal")
+    for dec, mk in (("hard", "o-"), ("analog", "s-")):
+        rs = [r for r in strong if r["decoder"] == dec]
+        ax.plot([int(r["ranks"]) for r in rs], [float(r["speedup"]) for r in rs], mk, ms=4,
+                label=f"{dec} decoding")
+    ax.axvspan(20, 28, color="#dddddd", alpha=0.5, lw=0)
+    ax.text(24, 2.0, "efficiency\ncores", ha="center", fontsize=7, color=GREY)
+    ax.set_xlabel("MPI ranks (one thread each)")
+    ax.set_ylabel("speedup")
+    ax.set_xlim(0, 29)
+    ax.set_ylim(0, 29)
+    ax.set_title("(a) strong scaling", fontsize=9)
+    ax.grid(alpha=0.3)
+    ax.legend(fontsize=7, loc="upper left")
+    bx.plot([int(r["ranks"]) for r in weak], [float(r["efficiency"]) for r in weak], "o-", ms=4)
+    bx.axhline(1.0, ls=":", color=GREY, lw=1)
+    bx.axvspan(20, 28, color="#dddddd", alpha=0.5, lw=0)
+    bx.set_xlabel("MPI ranks (one thread each)")
+    bx.set_ylabel(r"weak-scaling efficiency $T_1/T_P$")
+    bx.set_xlim(0, 29)
+    bx.set_ylim(0, 1.1)
+    bx.set_title(r"(b) weak scaling, $5\times10^4$ shots per rank", fontsize=9)
+    bx.grid(alpha=0.3)
+    fig.tight_layout()
+    fig.savefig(out)
+    plt.close(fig)
+
+
 def main(out: Path, results: Path | None) -> int:
     out.mkdir(parents=True, exist_ok=True)
     architecture(out / "architecture.pdf")
@@ -356,6 +390,8 @@ def main(out: Path, results: Path | None) -> int:
         val = results / "thesis_gkp_validation"
         thread_scaling(out / "thread_scaling.pdf", val / "cpp_thread_scaling.csv",
                        val / "cpp_thread_scaling_inplace.csv")
+        if (results / "thesis_mpi" / "mpi_strong.csv").exists():
+            mpi_scaling(out / "mpi_scaling.pdf", results / "thesis_mpi")
         phenom_threshold(out / "phenom_threshold.pdf", results / "thesis_tolerance")
         circuit_threshold(out / "circuit_threshold.pdf", results / "thesis_circuit")
     return 0

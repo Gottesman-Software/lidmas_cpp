@@ -11,7 +11,7 @@
 //
 // Determinism: shots are processed in fixed-size blocks, each with its own
 // RNG seeded from (seed, d, point, block). Results are therefore identical for
-// any number of OpenMP threads.
+// any number of OpenMP threads and MPI ranks (gkp_mpi.h).
 //
 // Mirrors python/lidmas/gkp_reference.py, which serves as the reference path
 // for agreement tests.
@@ -37,6 +37,7 @@
 
 #include "gkp_common.h"
 #include "gkp_decoders.h"
+#include "gkp_mpi.h"
 #include "gkp_planar.h"
 
 namespace {
@@ -77,6 +78,7 @@ struct SectorCounts {
 SectorCounts runSector(const SectorGraph& g, int n, double sigma, bool analog, Algo algo, int bp_iters,
                        uint64_t seed, int d, int point, int sector, long long shots, int threads) {
     const long long nblocks = (shots + kBlock - 1) / kBlock;
+    const long long nmine = ownedBlocks(nblocks);
     long long fail = 0, nonconv = 0;
     const EdgeList el = phenomGraph(g, 0);
     // Hard decoding: uniform weights. BP needs log-likelihood ratios, so its
@@ -101,7 +103,8 @@ SectorCounts runSector(const SectorGraph& g, int n, double sigma, bool analog, A
 #ifdef LIDMAS_OPENMP_ENABLED
 #pragma omp for schedule(dynamic, 1)
 #endif
-        for (long long b = 0; b < nblocks; ++b) {
+        for (long long k = 0; k < nmine; ++k) {
+            const long long b = ownedBlock(k);
             std::mt19937_64 rng(blockSeed(seed, d, point, b, sector));
             std::normal_distribution<double> gauss(0.0, sigma);
             const long long s_end = std::min<long long>(kBlock, shots - b * kBlock);
@@ -136,7 +139,9 @@ SectorCounts runSector(const SectorGraph& g, int n, double sigma, bool analog, A
         }
         nonconv += dec.nonConverged();
     }
-    return {fail, nonconv};
+    long long tot[2] = {fail, nonconv};
+    sumAcrossRanks(tot, 2);
+    return {tot[0], tot[1]};
 }
 
 
@@ -215,8 +220,10 @@ int selfTest() {
 }  // namespace
 
 int main(int argc, char** argv) {
+    MpiSession mpi(&argc, &argv);
     for (int i = 1; i < argc; ++i) {
         if (std::string(argv[i]) == "--help") {
+            if (!isRoot()) return 0;
             std::cout
                 << "lidmas_gkp [--noise=code_capacity] --d=5,7,9 (--sigma=a:b:step | --db=a:b:step) --shots=N\n"
                    "           [--decoder=hard|analog] [--algo=mwpm|uf|bp|bpm] [--bp-iters=N] [--seed=S]\n"
@@ -228,12 +235,14 @@ int main(int argc, char** argv) {
                    "           [--block=B] [--widths-out=file.csv] --out=file.csv\n"
                    "lidmas_gkp --noise=circuit_level --check-decode=in.txt --out=pred.txt\n"
                    "lidmas_gkp --self-test\n"
-                   "Noisy-round models accept --algo=mwpm|uf|bp|bpm and --bp-iters=N as well.\n";
+                   "Noisy-round models accept --algo=mwpm|uf|bp|bpm and --bp-iters=N as well.\n"
+                   "Built with MPI: run under mpirun; blocks are split over ranks, rank 0 writes the output.\n";
             return 0;
         }
     }
     for (int i = 1; i < argc; ++i)
         if (std::string(argv[i]) == "--self-test") {
+            if (!isRoot()) return 0;
             try {
                 return selfTest();
             } catch (const std::exception& e) {
@@ -268,7 +277,7 @@ int main(int argc, char** argv) {
         const std::string out = argValue(argc, argv, "out", "");
         if (out.empty()) throw std::invalid_argument("--out is required");
 
-        std::ofstream csv(out);
+        std::ofstream csv(rootPath(out));
         csv << "d,sigma,db,decoder,shots,seed,fail_x,fail_z,ler_x,ler_x_lo,ler_x_hi,ler_z,ler_mean,seconds,algo,nonconv\n";
         csv << std::setprecision(10);
         const auto t_all = std::chrono::steady_clock::now();
@@ -290,21 +299,23 @@ int main(int argc, char** argv) {
                     << fx << ',' << fz << ',' << double(fx) / shots << ',' << lo << ',' << hi << ','
                     << double(fz) / shots << ',' << double(fx + fz) / (2.0 * shots) << ',' << secs << ',' << algoName(algo)
                     << ',' << cx.nonconv + cz.nonconv << '\n';
-                std::cerr << "d=" << d << " sigma=" << sigma << " LER_X=" << double(fx) / shots
+                if (isRoot()) std::cerr << "d=" << d << " sigma=" << sigma << " LER_X=" << double(fx) / shots
                           << " LER_Z=" << double(fz) / shots << " (" << secs << " s)\n";
             }
         }
         const double total = std::chrono::duration<double>(std::chrono::steady_clock::now() - t_all).count();
         std::string manifest = out.substr(0, out.find_last_of('.')) + ".json";
-        std::ofstream js(manifest);
+        std::ofstream js(rootPath(manifest));
         js << "{\n  \"tool\": \"lidmas_gkp\",\n  \"decoder\": \"" << decoder << "\",\n  \"algo\": \""
            << algoName(algo) << "\",\n  \"bp_iters\": " << bp_iters << ",\n  \"shots\": " << shots
-           << ",\n  \"seed\": " << seed << ",\n  \"threads\": " << threads << ",\n  \"block_size\": " << kBlock
+           << ",\n  \"seed\": " << seed << ",\n  \"threads\": " << threads << ",\n  \"mpi_ranks\": " << mpiSize()
+           << ",\n  \"block_size\": " << kBlock
            << ",\n  \"matching\": \"PyMatching sparse blossom (C++)\",\n  \"wall_seconds\": " << total
            << ",\n  \"model\": \"code-capacity surface-GKP, iid Gaussian shifts, ideal GKP syndrome\","
            << "\n  \"conventions\": \"vacuum variance 1/2; s_dB=-10log10(Delta^2); sigma^2=Delta^2/2\"\n}\n";
     } catch (const std::exception& e) {
         std::cerr << "lidmas_gkp: " << e.what() << "\n";
+        abortAll(1);
         return 1;
     }
     return 0;

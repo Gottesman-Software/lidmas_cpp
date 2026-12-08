@@ -50,6 +50,14 @@ cmake --build build-thesis -j
 
 This builds `lidmas`, `lidmas_surface` and `lidmas_gkp`; the PyMatching option fetches PyMatching's sparse-blossom matcher for `lidmas_gkp`. Campaigns look for the engine at `build-thesis/lidmas_gkp`. For `lidmas` alone, `cmake -S . -B build && cmake --build build -j` is enough.
 
+**MPI (optional).** With an MPI library installed (for example Open MPI), add `-DLIDMAS_WITH_MPI=ON` to build `lidmas_gkp` for distributed memory, then run it under `mpirun`:
+
+```bash
+mpirun -np 4 ./build-mpi/lidmas_gkp --d=13 --sigma=0.56 --shots=400000 --threads=5 --out=scan.csv
+```
+
+Blocks of shots are dealt to the ranks in turn and each rank uses its own OpenMP threads; the failure counts are summed with `MPI_Allreduce`. Because every block's random stream is seeded by the block's identity, the output is identical for any number of ranks and threads. Rank 0 writes the CSV and the JSON manifest (which records `mpi_ranks`).
+
 ### Check the installation
 
 ```bash

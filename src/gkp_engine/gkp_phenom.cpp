@@ -24,6 +24,7 @@
 
 #include "gkp_common.h"
 #include "gkp_decoders.h"
+#include "gkp_mpi.h"
 #include "gkp_planar.h"
 
 namespace lidmas_gkp {
@@ -55,6 +56,7 @@ PhenomCounts runPhenomSector(const SectorGraph& g, int rounds, double p_data, do
         w[e] = (e < static_cast<size_t>(layers) * n) ? std::log((1 - pd) / pd) : std::log((1 - pm_) / pm_);
     const uint64_t td = threshold(p_data), tm = threshold(p_meas);
     const long long nblocks = (shots + kPhenomBlock - 1) / kPhenomBlock;
+    const long long nmine = ownedBlocks(nblocks);
     long long fail = 0, nonconv = 0;
 #ifdef LIDMAS_OPENMP_ENABLED
 #pragma omp parallel num_threads(threads) reduction(+ : fail, nonconv)
@@ -66,7 +68,8 @@ PhenomCounts runPhenomSector(const SectorGraph& g, int rounds, double p_data, do
 #ifdef LIDMAS_OPENMP_ENABLED
 #pragma omp for schedule(dynamic, 1)
 #endif
-        for (long long b = 0; b < nblocks; ++b) {
+        for (long long k = 0; k < nmine; ++k) {
+            const long long b = ownedBlock(k);
             std::mt19937_64 rng(blockSeed(seed, d, point, b, sector));
             const long long s_end = std::min<long long>(kPhenomBlock, shots - b * kPhenomBlock);
             for (long long s = 0; s < s_end; ++s) {
@@ -100,7 +103,9 @@ PhenomCounts runPhenomSector(const SectorGraph& g, int rounds, double p_data, do
         }
         nonconv += dec.nonConverged();
     }
-    return {fail, nonconv};
+    long long tot[2] = {fail, nonconv};
+    sumAcrossRanks(tot, 2);
+    return {tot[0], tot[1]};
 }
 
 }  // namespace
@@ -133,7 +138,7 @@ int runPhenomenological(int argc, char** argv) {
     const std::string out = argValue(argc, argv, "out", "");
     if (out.empty()) throw std::invalid_argument("--out is required");
 
-    std::ofstream csv(out);
+    std::ofstream csv(rootPath(out));
     csv << "d,sigma,db,decoder,shots,seed,fail_x,fail_z,ler_x,ler_x_lo,ler_x_hi,ler_z,ler_mean,p_mode,"
            "noise,sigma_meas,p_meas,rounds,seconds,algo,nonconv\n";
     csv << std::setprecision(10);
@@ -160,17 +165,17 @@ int runPhenomenological(int argc, char** argv) {
                 << double(fx + fz) / (2.0 * shots) << ',' << pd << ",phenomenological," << sm[si] << ','
                 << pmv << ',' << rounds << ',' << secs << ',' << algoName(algo) << ',' << cx.nonconv + cz.nonconv
                 << '\n';
-            std::cerr << "d=" << d << " sigma=" << sigmas[si] << " sigma_meas=" << sm[si]
+            if (isRoot()) std::cerr << "d=" << d << " sigma=" << sigmas[si] << " sigma_meas=" << sm[si]
                       << " LER_X=" << double(fx) / shots << " LER_Z=" << double(fz) / shots << " (" << secs
                       << " s)\n";
         }
     }
     const double total = std::chrono::duration<double>(std::chrono::steady_clock::now() - t_all).count();
-    std::ofstream js(out.substr(0, out.find_last_of('.')) + ".json");
+    std::ofstream js(rootPath(out.substr(0, out.find_last_of('.')) + ".json"));
     js << "{\n  \"tool\": \"lidmas_gkp\",\n  \"noise\": \"phenomenological\",\n  \"decoder\": \"hard\",\n  \"algo\": \"" << algoName(algo)
        << "\",\n  \"bp_iters\": " << bp_iters << ",\n"
        << "  \"shots\": " << shots << ",\n  \"seed\": " << seed << ",\n  \"threads\": " << threads
-       << ",\n  \"block_size\": " << kPhenomBlock
+       << ",\n  \"mpi_ranks\": " << mpiSize() << ",\n  \"block_size\": " << kPhenomBlock
        << ",\n  \"matching\": \"PyMatching sparse blossom (C++)\",\n  \"wall_seconds\": " << total
        << ",\n  \"model\": \"phenomenological surface-GKP: rounds noisy syndrome rounds + 1 perfect round, "
           "per-round data/measurement flips from single-mode GKP rates\","
