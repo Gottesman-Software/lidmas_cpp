@@ -21,6 +21,9 @@ classifiers = [
   "Topic :: Scientific/Engineering :: Physics"
 ]
 
+[project.optional-dependencies]
+gkp = ["numpy>=1.22", "scipy>=1.8", "pymatching>=2.0"]
+
 [project.urls]
 Homepage = "https://github.com/Gottesman-Software/lidmas_cpp"
 Repository = "https://github.com/Gottesman-Software/lidmas_cpp"

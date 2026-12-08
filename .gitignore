@@ -3,6 +3,7 @@
 # =========================
 cmake-build-*/
 build/
+build-thesis/
 .venv/
 .cache/
 out/
