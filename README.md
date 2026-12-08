@@ -17,7 +17,7 @@ Current coverage:
 
 - **Correction code engines**: Surface, CSS family (including custom CSS specs/matrices, repetition, and Shor), and LDPC.
 - **GKP support**: Available in current CLI flows as hybrid/native Surface workflows (`--mode=hybrid` and `--mode=gkp`), i.e., CV/GKP behavior integrated into Surface-mode experiments.
-- **Decoders**: `mwpm`, `uf`, `bp`, `neural_mwpm`, and `stub`.
+- **Decoders**: `mwpm` (exact blossom matching), `uf`, `bp`, and `stub`. (`neural_mwpm` is retired: it assumed the pre-repair lattice; see `docs/thesis-validation-findings.md`.)
 - **Targeted hardware providers**: IBM Quantum (live superconducting telemetry), Rigetti/Ankaa workflows (replay), and Xanadu datasets (Aurora/QCA/GKP replay).
 - **Quantum software stacks**: Qiskit IBM Runtime, PennyLane, Qiskit, Cirq, and planned Qibo/Qibolab integration.
 

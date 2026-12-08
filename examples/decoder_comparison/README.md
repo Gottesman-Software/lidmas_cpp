@@ -6,6 +6,12 @@ This example benchmarks three surface-code decoders at fixed distance (`d=5`) ov
 - `uf`: Union-Find decoder (faster approximate decoder).
 - `neural_mwpm`: MWPM with learned edge weighting using `trained_model.json`.
 
+> **Retired.** `neural_mwpm` drew its corrections on the pre-repair lattice,
+> which encoded no logical qubit, and the CLI now refuses it (see
+> `docs/thesis-validation-findings.md`). This example and the `paper_*` scripts
+> that use it reproduce the published pre-repair workflow and no longer run that
+> decoder.
+
 ## Expected Behavior
 
 - `UF` is typically worse than `MWPM` at the same physical error rate.

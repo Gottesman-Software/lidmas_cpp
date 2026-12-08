@@ -97,7 +97,7 @@ lidmas --engine=surface --surface_threshold \
 
 Neural decoder note:
 
-- `--decoder=neural_mwpm` requires `--neural_model=<path>`.
+- `--decoder=neural_mwpm` is retired: it assumed the pre-repair lattice; see `docs/thesis-validation-findings.md`. Use `--decoder=mwpm`, optionally with `--weight_mode=llr`.
 - Trained reference model: `examples/decoder_comparison/trained_model.json`.
 - Retrain/update: `python3 examples/decoder_comparison/train_neural_model.py`.
 

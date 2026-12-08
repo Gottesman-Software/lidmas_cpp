@@ -106,9 +106,9 @@ bool fileExists(const std::string& path) {
 
 bool validateNeuralModelRequirement(const std::string& decoder_name,
                                     const std::string& neural_model_path) {
+    (void)neural_model_path;
     if (decoder_name != "neural_mwpm") return true;
-    if (fileExists(neural_model_path)) return true;
-    std::cerr << "ERROR: neural_mwpm requires --neural_model <path>\n";
+    std::cerr << "ERROR: neural_mwpm is retired: its matching paths assume the pre-repair lattice (k = 0) and fail to reproduce the syndrome on the planar code; use --decoder=mwpm (optionally with --weight_mode=llr)\n";
     return false;
 }
 

@@ -62,3 +62,47 @@ probability and the 10.3% MWPM surface-code threshold
 3. Make decoders geometry-agnostic (build the matching graph from H).
 4. Re-run and re-issue any published surface thresholds; add the reference
    path as a CI agreement test.
+
+## Status after the batch-10 repair (2026-12-08)
+
+Items 1 and 3 were done upstream before this batch (planar lattice with k = 1,
+matching graph built from the check matrices). Batch 10 completes the repair:
+
+* **Exact matching for every instance.** `BlossomMWPM::solve` is now Edmonds'
+  weighted blossom algorithm (O(n³), integer arithmetic, after van Rantwijk's
+  reference implementation). The 24-node cap, the greedy fallbacks in
+  `check_graph::decodeMWPM` and `MWPMDecoder`, and
+  `LIDMAS_MWPM_EXACT_MAX_NODES` are removed. `lidmas --selftest` (run in CI)
+  checks optimality against an exhaustive dynamic program on 480 random
+  instances; the solver also matches NetworkX on 93 instances of up to 200 nodes.
+* **Failure criterion.** The X-only paths (`run_single_trial_discrete`, both GPU
+  batch paths, `hybrid_engine.hpp`, `SurfaceSimulation.cpp`) tested the X
+  residual against both test vectors; they now test it against the X-error
+  vector only. `UnionFindDecoder::computeLogicalFailure`, which scored the
+  correction alone and was unused, is removed.
+* **Agreement with the reference** (`examples/thesis/legacy_agreement.py`,
+  `results/thesis_legacy/`): pauli, hybrid and gkp modes, d = 5, 9, 13, four
+  noise values each, 10⁵ shots: max |z| 3.22 (Bonferroni critical 3.64). The
+  pre-repair engine deviates by up to z = 195 (up to 100× the reference rate).
+  Σz² = 90.9 over 36 points is larger than chance: on identical syndromes the
+  legacy matcher and PyMatching return corrections of equal weight on every
+  shot (60 000 shots), but different minimum-weight corrections on about 6% of
+  them, and the legacy tie-breaking fails slightly more often (0–3% near
+  threshold). This is a property of MWPM tie-breaking, not a defect.
+* **Corrected crossings** (d = 9/13, 2·10⁵ shots): pauli p = 0.104 (published
+  0.053), hybrid σ = 0.543 (analytical 0.5435; published 0.44–0.46).
+
+Item 4 (re-issuing the published thresholds) remains open.
+
+Two further consequences for the legacy decoders:
+
+* `neural_mwpm` is retired. Its correction paths are drawn with coordinates of
+  the pre-repair lattice, so on the planar code it failed to reproduce the
+  syndrome on 96% (d = 5) to 100% (d = 9) of shots at p = 0.08, before and after
+  this batch; its coefficients were tuned on the k = 0 lattice. The CLI,
+  the threshold runner and the plugin now refuse it with a message pointing to
+  `--decoder=mwpm`.
+* `bp` on the surface code returns a correction that does not reproduce the
+  syndrome on 41% of shots at d = 5, p = 0.08 (unchanged by this batch);
+  these shots are counted as failures. Plain BP has no threshold on the surface
+  code (thesis Ch. 7).

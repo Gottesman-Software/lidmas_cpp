@@ -12,7 +12,7 @@ LiDMaS+ provides reproducible logical-error studies for quantum error correction
 In scope:
 
 - Surface-code and hybrid CV/discrete replay pipelines.
-- Decoder matrix comparison (`mwpm`, `uf`, `bp`, optional `neural_mwpm`).
+- Decoder matrix comparison (`mwpm`, `uf`, `bp`; `neural_mwpm` is retired).
 - Paper workflow orchestration (`examples/paper_runs/*`), including `paper_04`.
 
 Out of scope:

@@ -107,12 +107,10 @@ void flipPath(const Graph& g, const ShortestPaths& sp, int src, int dst, std::ve
 
 std::vector<int> decodeMWPM(const Graph& g,
                             const std::vector<int>& syndrome,
-                            const EdgeCost& cost,
-                            bool* used_greedy) {
+                            const EdgeCost& cost) {
     if (static_cast<int>(syndrome.size()) != g.m) {
         throw std::invalid_argument("check_graph::decodeMWPM: syndrome size mismatch");
     }
-    if (used_greedy) *used_greedy = false;
     std::vector<int> corr(static_cast<size_t>(g.n), 0);
 
     std::vector<int> defects;
@@ -128,50 +126,23 @@ std::vector<int> decodeMWPM(const Graph& g,
 
     // Paths may pass through the boundary node, so pairing two defects already
     // covers "both to boundary". An odd defect count needs one boundary partner.
+    // The matching is exact for every defect count (blossom algorithm).
     const bool odd = (k & 1) != 0;
     const int nn = k + (odd ? 1 : 0);
     const int B = g.m;
-    std::vector<int> partner(static_cast<size_t>(nn), -1);
-
-    if (k <= kExactDefectCap) {
-        const long long cap = std::numeric_limits<int>::max() / 8;
-        std::vector<std::vector<int>> w(static_cast<size_t>(nn), std::vector<int>(static_cast<size_t>(nn), 0));
-        for (int i = 0; i < k; ++i) {
-            for (int j = i + 1; j < k; ++j) {
-                const long long dij = std::min(cap, sp[static_cast<size_t>(i)].dist[static_cast<size_t>(defects[static_cast<size_t>(j)])]);
-                w[i][j] = w[j][i] = static_cast<int>(dij);
-            }
-            if (odd) {
-                const long long dib = std::min(cap, sp[static_cast<size_t>(i)].dist[static_cast<size_t>(B)]);
-                w[i][k] = w[k][i] = static_cast<int>(dib);
-            }
+    const long long cap = std::numeric_limits<int>::max() / 8;
+    std::vector<std::vector<int>> w(static_cast<size_t>(nn), std::vector<int>(static_cast<size_t>(nn), 0));
+    for (int i = 0; i < k; ++i) {
+        for (int j = i + 1; j < k; ++j) {
+            const long long dij = std::min(cap, sp[static_cast<size_t>(i)].dist[static_cast<size_t>(defects[static_cast<size_t>(j)])]);
+            w[i][j] = w[j][i] = static_cast<int>(dij);
         }
-        partner = BlossomMWPM::solve(w);
-    } else {
-        if (used_greedy) *used_greedy = true;
-        std::vector<char> used(static_cast<size_t>(nn), 0);
-        int remaining = nn;
-        while (remaining > 0) {
-            long long best = kInf;
-            int bi = -1;
-            int bj = -1;
-            for (int i = 0; i < k; ++i) {
-                if (used[static_cast<size_t>(i)]) continue;
-                for (int j = i + 1; j < nn; ++j) {
-                    if (used[static_cast<size_t>(j)]) continue;
-                    const long long c = (j < k)
-                        ? sp[static_cast<size_t>(i)].dist[static_cast<size_t>(defects[static_cast<size_t>(j)])]
-                        : sp[static_cast<size_t>(i)].dist[static_cast<size_t>(B)];
-                    if (c < best) { best = c; bi = i; bj = j; }
-                }
-            }
-            if (bi < 0) throw std::runtime_error("check_graph: greedy matching failed");
-            partner[static_cast<size_t>(bi)] = bj;
-            partner[static_cast<size_t>(bj)] = bi;
-            used[static_cast<size_t>(bi)] = used[static_cast<size_t>(bj)] = 1;
-            remaining -= 2;
+        if (odd) {
+            const long long dib = std::min(cap, sp[static_cast<size_t>(i)].dist[static_cast<size_t>(B)]);
+            w[i][k] = w[k][i] = static_cast<int>(dib);
         }
     }
+    const std::vector<int> partner = BlossomMWPM::solve(w);
 
     for (int i = 0; i < k; ++i) {
         const int j = partner[static_cast<size_t>(i)];

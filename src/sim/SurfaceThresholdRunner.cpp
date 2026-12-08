@@ -766,16 +766,17 @@ SingleTrialResult run_single_trial_discrete(const SurfaceCode& code,
             return out;
         }
 
+        // Only X errors are sampled and decoded here (Z checks), so the
+        // residual is tested against the X-error test vector only. The other
+        // support does not commute with the stars and would count residual
+        // stabilizers as failures.
         int logical_x_parity = dot_mod2(sample.ex, code.logicalXSupport());
-        int logical_z_parity = dot_mod2(sample.ex, code.logicalZSupport());
         const auto& lx = code.logicalXSupport();
-        const auto& lz = code.logicalZSupport();
         for (int q : corr.qubit_flips) {
             if (q < 0 || q >= code.n()) continue;
             logical_x_parity ^= (lx[q] & 1);
-            logical_z_parity ^= (lz[q] & 1);
         }
-        out.logical_failure = ((logical_x_parity & 1) != 0) || ((logical_z_parity & 1) != 0);
+        out.logical_failure = (logical_x_parity & 1) != 0;
     } catch (const std::exception& ex) {
         out.decoder_failed = true;
         out.logical_failure = true;
@@ -1212,21 +1213,17 @@ bool runBatchTrialsGpu(const SurfaceCode& code,
                             "post-decode invariant mismatch: H*correction != syndrome");
                     } else {
                         int logical_x_parity = 0;
-                        int logical_z_parity = 0;
                         const auto& lx = code.logicalXSupport();
-                        const auto& lz = code.logicalZSupport();
                         for (int q = 0; q < n; ++q) {
                             if (ex_ptr[q] & 1u) {
                                 logical_x_parity ^= (lx[q] & 1);
-                                logical_z_parity ^= (lz[q] & 1);
                             }
                         }
                         for (int q : corr.qubit_flips) {
                             if (q < 0 || q >= n) continue;
                             logical_x_parity ^= (lx[q] & 1);
-                            logical_z_parity ^= (lz[q] & 1);
                         }
-                        r.logical_failure = ((logical_x_parity & 1) != 0) || ((logical_z_parity & 1) != 0);
+                        r.logical_failure = (logical_x_parity & 1) != 0;  // X errors only (Z checks)
                     }
                 } catch (const std::exception& ex) {
                     r.decoder_failed = true;
@@ -1386,21 +1383,17 @@ bool runBatchTrialsGpu(const SurfaceCode& code,
                         "post-decode invariant mismatch: H*correction != syndrome");
                 } else {
                     int logical_x_parity = 0;
-                    int logical_z_parity = 0;
                     const auto& lx = code.logicalXSupport();
-                    const auto& lz = code.logicalZSupport();
                     for (int q = 0; q < n; ++q) {
                         if (ex_ptr[q] & 1u) {
                             logical_x_parity ^= (lx[q] & 1);
-                            logical_z_parity ^= (lz[q] & 1);
                         }
                     }
                     for (int q : corr.qubit_flips) {
                         if (q < 0 || q >= n) continue;
                         logical_x_parity ^= (lx[q] & 1);
-                        logical_z_parity ^= (lz[q] & 1);
                     }
-                    r.logical_failure = ((logical_x_parity & 1) != 0) || ((logical_z_parity & 1) != 0);
+                    r.logical_failure = (logical_x_parity & 1) != 0;  // X errors only (Z checks)
                 }
             } catch (const std::exception& ex) {
                 r.decoder_failed = true;
@@ -1990,8 +1983,8 @@ int SurfaceThresholdRunner::run(const SurfaceThresholdConfig& cfg, const PluginR
         std::cout << "WARNING: unknown decoder '" << cfg.decoder_name
                   << "', falling back to mwpm\n";
     }
-    if (decoder_name == "neural_mwpm" && !fileExists(cfg.neural_model_path)) {
-        std::cerr << "ERROR: neural_mwpm requires --neural_model <path>\n";
+    if (decoder_name == "neural_mwpm") {
+        std::cerr << "ERROR: neural_mwpm is retired: its matching paths assume the pre-repair lattice (k = 0) and fail to reproduce the syndrome on the planar code; use --decoder=mwpm (optionally with --weight_mode=llr)\n";
         return 1;
     }
     if (gkp_mode && !cfg.gkp_loss_map.empty() && cfg.distances.size() > 1) {
