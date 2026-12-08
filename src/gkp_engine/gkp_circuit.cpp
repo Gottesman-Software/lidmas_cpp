@@ -37,6 +37,7 @@
 
 #include "gkp_common.h"
 #include "gkp_decoders.h"
+#include "gkp_mpi.h"
 
 namespace lidmas_gkp {
 namespace {
@@ -495,6 +496,7 @@ PointCounts runPoint(const Layout& L, const Record& widths, double sg, double sc
     const EdgeList gz = spaceTimeGraph(L.z_of_data, L.n, L.m, rounds);
     const EdgeList gx = spaceTimeGraph(L.x_of_data, L.n, L.m, rounds);
     const long long nblocks = (shots + block - 1) / block;
+    const long long nmine = ownedBlocks(nblocks);
     long long fx = 0, fz = 0, nonconv = 0;
 #ifdef LIDMAS_OPENMP_ENABLED
 #pragma omp parallel num_threads(threads) reduction(+ : fx, fz, nonconv)
@@ -509,7 +511,8 @@ PointCounts runPoint(const Layout& L, const Record& widths, double sg, double sc
 #ifdef LIDMAS_OPENMP_ENABLED
 #pragma omp for schedule(dynamic, 1)
 #endif
-        for (long long bl = 0; bl < nblocks; ++bl) {
+        for (long long k = 0; k < nmine; ++k) {
+            const long long bl = ownedBlock(k);
             smp.reseed(blockSeed(seed, L.d, point, bl, 0));
             const long long s_end = std::min<long long>(block, shots - bl * block);
             for (long long s = 0; s < s_end; ++s) {
@@ -521,7 +524,9 @@ PointCounts runPoint(const Layout& L, const Record& widths, double sg, double sc
         }
         nonconv += dz.nonConverged() + dx.nonConverged();
     }
-    return {fx, fz, nonconv};
+    long long tot[3] = {fx, fz, nonconv};
+    sumAcrossRanks(tot, 3);
+    return {tot[0], tot[1], tot[2]};
 }
 
 // ---------------------------------------------------------------------------
@@ -584,7 +589,7 @@ int runCircuitLevel(int argc, char** argv) {
     const std::string check = argValue(argc, argv, "check-decode", "");
     const std::string out = argValue(argc, argv, "out", "");
     if (out.empty()) throw std::invalid_argument("--out is required");
-    if (!check.empty()) return checkDecode(check, out);
+    if (!check.empty()) return isRoot() ? checkDecode(check, out) : 0;
 
     std::vector<int> ds;
     for (double x : parseRange(argValue(argc, argv, "d", "5,7,9"))) ds.push_back(static_cast<int>(x));
@@ -617,7 +622,7 @@ int runCircuitLevel(int argc, char** argv) {
     const Algo algo = parseAlgo(argValue(argc, argv, "algo", "mwpm"));
     const int bp_iters = std::stoi(argValue(argc, argv, "bp-iters", "30"));
 
-    std::ofstream csv(out);
+    std::ofstream csv(rootPath(out));
     csv << "d,sigma_gkp,sigma,db_gkp,decoder,shots,seed,fail_x,fail_z,ler_mean,ler_lo,ler_hi,cpu_seconds,"
            "seconds,algo,nonconv\n";
     csv << std::setprecision(10);
@@ -628,7 +633,7 @@ int runCircuitLevel(int argc, char** argv) {
             const auto t0 = std::chrono::steady_clock::now();
             const std::clock_t c0 = std::clock();
             const Record widths = exactWidths(L, sgs[i], scs[i]);
-            if (!widths_out.empty()) {
+            if (!widths_out.empty() && isRoot()) {
                 const std::string base = widths_out.substr(0, widths_out.find_last_of('.'));
                 writeWidths(base + "-d" + std::to_string(d) + "-p" + std::to_string(i) + ".csv", L, widths, sgs[i],
                             scs[i]);
@@ -646,19 +651,20 @@ int runCircuitLevel(int argc, char** argv) {
                 << ',' << pc.fx << ',' << pc.fz << ',' << (shots > 0 ? double(k) / (2.0 * shots) : 0.0) << ','
                 << lo << ',' << hi << ',' << cpu << ',' << secs << ',' << algoName(algo) << ',' << pc.nonconv << '\n';
             csv.flush();
-            std::cerr << "d=" << d << " sigma_gkp=" << sgs[i] << " sigma=" << scs[i] << " fail_x=" << pc.fx
+            if (isRoot()) std::cerr << "d=" << d << " sigma_gkp=" << sgs[i] << " sigma=" << scs[i] << " fail_x=" << pc.fx
                       << " fail_z=" << pc.fz << " (" << secs << " s)\n";
         }
     }
     const double total = std::chrono::duration<double>(std::chrono::steady_clock::now() - t_all).count();
-    std::ofstream js(out.substr(0, out.find_last_of('.')) + ".json");
+    std::ofstream js(rootPath(out.substr(0, out.find_last_of('.')) + ".json"));
     js << "{\n  \"tool\": \"lidmas_gkp\",\n  \"noise\": \"circuit_level\",\n"
        << "  \"model\": \"circuit-level surface-GKP (Noh & Chamberland 2020, App. B)\",\n"
        << "  \"decoder\": \"" << decoder << "\",\n  \"algo\": \"" << algoName(algo)
        << "\",\n  \"bp_iters\": " << bp_iters << ",\n  \"weights\": \""
        << (kind == Weights::LLR ? "log((1-p)/p)" : "-log p") << ", exact widths from covariance propagation\",\n"
        << "  \"order\": \"" << order << "\",\n  \"shots\": " << shots << ",\n  \"seed\": " << seed
-       << ",\n  \"threads\": " << threads << ",\n  \"block_size\": " << block
+       << ",\n  \"threads\": " << threads << ",\n  \"mpi_ranks\": " << mpiSize()
+       << ",\n  \"block_size\": " << block
        << ",\n  \"matching\": \"PyMatching sparse blossom (C++)\",\n  \"wall_seconds\": " << total
        << ",\n  \"conventions\": \"vacuum variance 1/2; s_dB=-10log10(2 sigma_gkp^2)\"\n}\n";
     return 0;
