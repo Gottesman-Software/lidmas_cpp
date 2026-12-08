@@ -107,15 +107,14 @@ Two further consequences for the legacy decoders:
   these shots are counted as failures. Plain BP has no threshold on the surface
   code (thesis Ch. 7).
 
-## Corrections to the publications (batch 11, 2026-12-08)
+## Rerun of the earlier surface-code studies (batch 11, 2026-12-08)
 
 `examples/thesis/erratum_runs.py` reruns every surface-code result of the two
 affected publications twice: with the release that produced them, at the
 published distances, grids, trials and seeds, and with the repaired engine
 (2·10⁴ shots per point). Results: `results/thesis_erratum/erratum.json`.
-Drafts: `docs/errata/fdp-2026-e70124-erratum.md` (Fortschr. Phys. article,
-release 1.2.0) and `docs/errata/arxiv-2603.25757-revision.md` (preprint,
-release 1.1.0, commit a1ec85e).
+Releases: 1.2.0 for the Fortschr. Phys. article, 1.1.0 (commit a1ec85e) for
+the preprint.
 
 * The published numbers reproduce from those releases, most of them exactly
   (Pauli crossing median 0.0531 [0.0415, 0.0572], collapse 0.052 / ν = 1.35,

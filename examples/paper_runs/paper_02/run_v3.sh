@@ -1,9 +1,9 @@
 #!/bin/bash
-# Corrected study for arXiv:2603.25757 v3.
+# Rerun of the arXiv:2603.25757 study on the repaired engine.
 #
 # v1/v2 were produced with release 1.1.0, whose surface engine had a k = 0
 # lattice, a greedy matching fallback above 24 nodes and a wrong single-sector
-# failure test (docs/errata/arxiv-2603.25757-revision.md). This driver reruns
+# failure test (docs/thesis-validation-findings.md). This driver reruns
 # the same workflow on the repaired engine with three changes of design:
 #   * p_meas = 0: the native GKP mode decodes a single round, so a syndrome
 #     measurement error leaves the corrected state outside the code space;
