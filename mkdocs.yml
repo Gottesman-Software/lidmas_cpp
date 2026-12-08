@@ -4,6 +4,9 @@ site_url: https://gottesman-software.github.io/lidmas_cpp/
 repo_url: https://github.com/Gottesman-Software/lidmas_cpp
 repo_name: Gottesman-Software/lidmas_cpp
 docs_dir: docs
+# Unsubmitted drafts for the authors; kept in the repository, not on the site.
+exclude_docs: |
+  errata/
 
 theme:
   name: readthedocs

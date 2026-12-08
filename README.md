@@ -91,8 +91,7 @@ Step map:
 
 ![LiDMaS+ UI preview (active development)](docs/images/ui_active_development.png)
 
-UI status: under active development. For stable workflows today, use the CLI (`lidmas`) below.
-Online UI: https://gottesman-software.github.io/lidmas_cpp/ui/
+UI status: under active development in Gottesman Studio, outside this repository. For stable workflows today, use the CLI (`lidmas`) below.
 
 ## Getting Started
 
