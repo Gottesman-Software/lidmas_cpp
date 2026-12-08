@@ -1,0 +1,77 @@
+{
+  "tool": "lidmas.gkp_logical",
+  "form": "gkp_circuit",
+  "qubits": [
+    "a"
+  ],
+  "measurements": [
+    "Z_a"
+  ],
+  "checks": [
+    "Z_a"
+  ],
+  "primitive_operations": 10,
+  "modes": 3,
+  "block_size": 100000,
+  "noise": "GKP states sigma_gkp; Gaussian gates + sigma_gate; homodyne + sigma_homodyne; wait + (1-eta)/eta",
+  "wall_seconds": 0.591534124687314,
+  "conventions": "vacuum variance 1/2; s_dB=-10log10(2 sigma^2); lattice sqrt(pi)",
+  "campaign": {
+    "ir_version": "0.3",
+    "name": "logical-steane-round-z",
+    "program": {
+      "form": "gkp_circuit",
+      "qubits": [
+        "a"
+      ],
+      "operations": [
+        {
+          "op": "prepare",
+          "qubits": [
+            "a"
+          ],
+          "basis": "Z"
+        },
+        {
+          "op": "ec",
+          "qubits": [
+            "a"
+          ],
+          "gadget": "steane"
+        },
+        {
+          "op": "measure",
+          "qubits": [
+            "a"
+          ],
+          "basis": "Z"
+        }
+      ]
+    },
+    "physics": {
+      "parameterization": "squeezing_db",
+      "range": [
+        8.0,
+        16.0,
+        0.5
+      ],
+      "conventions": "vac1/2;sdb=-10log10(D2);s2=D2/2"
+    },
+    "decoder": {
+      "name": "gkp_lattice",
+      "mode": "hard"
+    },
+    "execution": {
+      "engine": "reference",
+      "shots": 1000000,
+      "seed": 191,
+      "threads": 1,
+      "tier": "T2"
+    },
+    "record": {
+      "out_dir": "results/thesis_logical"
+    }
+  },
+  "campaign_hash": "1d06b6dbeb615ce2d9c1786d37c3b812dee2f6dfc2e74b2afdd37b335263b2e7",
+  "ir_version": "0.3"
+}

@@ -1,0 +1,108 @@
+{
+ "program": {
+  "form": "gkp_circuit",
+  "qubits": [
+   "a"
+  ],
+  "operations": [
+   {
+    "op": "prepare",
+    "qubits": [
+     "a"
+    ],
+    "basis": "Z"
+   },
+   {
+    "op": "ec",
+    "qubits": [
+     "a"
+    ],
+    "gadget": "knill"
+   },
+   {
+    "op": "measure",
+    "qubits": [
+     "a"
+    ],
+    "basis": "Z"
+   }
+  ]
+ },
+ "points": [
+  {
+   "value": 8.0,
+   "sigma_gkp": 0.2815042799373673
+  },
+  {
+   "value": 8.5,
+   "sigma_gkp": 0.2657571771959089
+  },
+  {
+   "value": 9.0,
+   "sigma_gkp": 0.2508909535828432
+  },
+  {
+   "value": 9.5,
+   "sigma_gkp": 0.23685633349162985
+  },
+  {
+   "value": 10.0,
+   "sigma_gkp": 0.22360679774997896
+  },
+  {
+   "value": 10.5,
+   "sigma_gkp": 0.2110984294273344
+  },
+  {
+   "value": 11.0,
+   "sigma_gkp": 0.19928976826775144
+  },
+  {
+   "value": 11.5,
+   "sigma_gkp": 0.18814167326567205
+  },
+  {
+   "value": 12.0,
+   "sigma_gkp": 0.17761719292909026
+  },
+  {
+   "value": 12.5,
+   "sigma_gkp": 0.16768144280008285
+  },
+  {
+   "value": 13.0,
+   "sigma_gkp": 0.15830148982673414
+  },
+  {
+   "value": 13.5,
+   "sigma_gkp": 0.1494462432031938
+  },
+  {
+   "value": 14.0,
+   "sigma_gkp": 0.1410863513160464
+  },
+  {
+   "value": 14.5,
+   "sigma_gkp": 0.13319410445541038
+  },
+  {
+   "value": 15.0,
+   "sigma_gkp": 0.12574334296829354
+  },
+  {
+   "value": 15.5,
+   "sigma_gkp": 0.1187093705497686
+  },
+  {
+   "value": 16.0,
+   "sigma_gkp": 0.11206887238456492
+  }
+ ],
+ "shots": 1000000,
+ "seed": 192,
+ "extras": {
+  "sigma_gate": 0.0,
+  "sigma_homodyne": 0.0,
+  "eta_wait": 1.0
+ }
+}

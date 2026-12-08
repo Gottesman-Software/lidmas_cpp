@@ -1,0 +1,109 @@
+{
+  "tool": "lidmas.gkp_logical",
+  "form": "gkp_circuit",
+  "qubits": [
+    "a",
+    "b"
+  ],
+  "measurements": [
+    "X_a",
+    "Z_b"
+  ],
+  "checks": [
+    "X_a Z_b"
+  ],
+  "primitive_operations": 23,
+  "modes": 6,
+  "block_size": 100000,
+  "noise": "GKP states sigma_gkp; Gaussian gates + sigma_gate; homodyne + sigma_homodyne; wait + (1-eta)/eta",
+  "wall_seconds": 5.177582666277885,
+  "conventions": "vacuum variance 1/2; s_dB=-10log10(2 sigma^2); lattice sqrt(pi)",
+  "campaign": {
+    "ir_version": "0.3",
+    "name": "logical-cluster2",
+    "program": {
+      "form": "gkp_circuit",
+      "qubits": [
+        "a",
+        "b"
+      ],
+      "operations": [
+        {
+          "op": "prepare",
+          "qubits": [
+            "a",
+            "b"
+          ],
+          "basis": "X"
+        },
+        {
+          "op": "cz",
+          "qubits": [
+            "a",
+            "b"
+          ]
+        },
+        {
+          "op": "s",
+          "qubits": [
+            "a"
+          ]
+        },
+        {
+          "op": "s",
+          "qubits": [
+            "a"
+          ]
+        },
+        {
+          "op": "ec",
+          "qubits": [
+            "a",
+            "b"
+          ],
+          "gadget": "steane"
+        },
+        {
+          "op": "measure",
+          "qubits": [
+            "a"
+          ],
+          "basis": "X"
+        },
+        {
+          "op": "measure",
+          "qubits": [
+            "b"
+          ],
+          "basis": "Z"
+        }
+      ]
+    },
+    "physics": {
+      "parameterization": "squeezing_db",
+      "range": [
+        8.0,
+        22.0,
+        0.5
+      ],
+      "conventions": "vac1/2;sdb=-10log10(D2);s2=D2/2",
+      "sigma_gate": 0.05
+    },
+    "decoder": {
+      "name": "gkp_lattice",
+      "mode": "hard"
+    },
+    "execution": {
+      "engine": "reference",
+      "shots": 1000000,
+      "seed": 197,
+      "threads": 1,
+      "tier": "T2"
+    },
+    "record": {
+      "out_dir": "results/thesis_logical"
+    }
+  },
+  "campaign_hash": "e6cb9bac8f1e7b81e53db2c250c008d9b7e64cf9f037774aafe3d806720b7512",
+  "ir_version": "0.3"
+}
