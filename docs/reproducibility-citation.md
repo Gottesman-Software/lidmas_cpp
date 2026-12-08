@@ -39,10 +39,11 @@ If you use LiDMaS+ in academic work, cite the software release used for experime
 python -c "import importlib.metadata as m; print(m.version('lidmas'))"
 ```
 
-Suggested software citation:
+Citation metadata is in `CITATION.cff` (GitHub shows it under "Cite this
+repository"). Suggested software citation:
 
 ```text
-Wayo, D. (Year). LiDMaS+ (Version X.Y.Z) [Computer software].
+Wayo, D. D. K. (2026). LiDMaS+ (Version 1.3.0) [Computer software].
 https://github.com/Gottesman-Software/lidmas_cpp
 ```
 
