@@ -35,7 +35,6 @@ public:
     void setWeighted(bool enabled) { options_.uf_weighted = enabled; }
     void setChannelErrorRate(double p) { options_.p_error = p; }
 
-    bool lastLogicalFailure() const { return last_logical_failure_.load(std::memory_order_relaxed); }
 
 private:
     struct Defect {
@@ -51,7 +50,6 @@ private:
     Options options_;
     UniformWeightField uniform_weight_field_;
     const WeightField* weight_field_ = nullptr;
-    std::atomic<bool> last_logical_failure_{false};
 
     int hIndex(int x, int y) const;
     int vIndex(int x, int y) const;
@@ -62,7 +60,6 @@ private:
     bool syndromeMatches(const BinaryMatrix& H,
                          const std::vector<int>& corr,
                          const std::vector<int>& target) const;
-    bool computeLogicalFailure(const std::vector<int>& corr) const;
 };
 
 } // namespace lidmas_v07

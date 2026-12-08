@@ -98,17 +98,16 @@ public:
                 return;
             }
 
+            // Only the X sector is decoded here (Z checks), so the residual X
+            // error is tested against the X-error test vector only.
             int logical_x_parity = dot_mod2(ex, code.logicalXSupport());
-            int logical_z_parity = dot_mod2(ex, code.logicalZSupport());
             const auto& lx = code.logicalXSupport();
-            const auto& lz = code.logicalZSupport();
             for (int q : last_.correction_flips) {
                 if (q < 0 || q >= n) continue;
                 logical_x_parity ^= (lx[q] & 1);
-                logical_z_parity ^= (lz[q] & 1);
             }
             (void)ez; // reserved for future X-check decoding path.
-            last_.logical_failure = ((logical_x_parity & 1) != 0) || ((logical_z_parity & 1) != 0);
+            last_.logical_failure = (logical_x_parity & 1) != 0;
         } catch (const std::exception& exn) {
             last_.decoder_failed = true;
             last_.logical_failure = true;

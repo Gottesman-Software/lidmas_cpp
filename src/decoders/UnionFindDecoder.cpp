@@ -151,7 +151,6 @@ std::vector<int> UnionFindDecoder::decodeSurface(const SurfaceSyndrome& syn) {
     if (!options_.uf_weighted) {
         ::UnionFindDecoder fallback(code_);
         const std::vector<int> corr = fallback.decode(syn);
-        last_logical_failure_.store(computeLogicalFailure(corr), std::memory_order_relaxed);
         return corr;
     }
 
@@ -177,7 +176,6 @@ std::vector<int> UnionFindDecoder::decodeSurface(const SurfaceSyndrome& syn) {
     run(code_.Hz(), syn.sz);
     run(code_.Hx(), syn.sx);
 
-    last_logical_failure_.store(computeLogicalFailure(corr), std::memory_order_relaxed);
     return corr;
 }
 
@@ -535,11 +533,6 @@ bool UnionFindDecoder::syndromeMatches(const BinaryMatrix& H,
         if ((syn[i] & 1) != (target[i] & 1)) return false;
     }
     return true;
-}
-
-bool UnionFindDecoder::computeLogicalFailure(const std::vector<int>& corr) const {
-    return (dot_mod2(corr, code_.logicalXSupport()) != 0)
-        || (dot_mod2(corr, code_.logicalZSupport()) != 0);
 }
 
 } // namespace lidmas_v07

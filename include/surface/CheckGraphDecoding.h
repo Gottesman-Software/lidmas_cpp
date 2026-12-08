@@ -28,13 +28,12 @@ Graph build(const BinaryMatrix& H);
 // Edge cost callback: cost(edge_id, u, v) >= 1. Defaults to 1 per edge.
 using EdgeCost = std::function<long long(int, int, int)>;
 
-// Exact minimum-weight perfect matching with a boundary (up to kExactDefectCap
-// defects; beyond that a greedy fallback is used and *used_greedy is set).
+// Exact minimum-weight perfect matching with a boundary, for any number of
+// defects (Edmonds' blossom algorithm, BlossomMWPM).
 // Returns a correction bitmask of length n whose syndrome equals `syndrome`.
 std::vector<int> decodeMWPM(const Graph& g,
                             const std::vector<int>& syndrome,
-                            const EdgeCost& cost,
-                            bool* used_greedy = nullptr);
+                            const EdgeCost& cost);
 
 // Union-find decoder (Delfosse & Nickerson) with integer edge lengths
 // (length(edge) = 2 for unweighted half-edge growth) and peeling.
@@ -42,7 +41,5 @@ std::vector<int> decodeMWPM(const Graph& g,
 std::vector<int> decodeUnionFind(const Graph& g,
                                  const std::vector<int>& syndrome,
                                  const EdgeCost& length);
-
-constexpr int kExactDefectCap = 22;
 
 }  // namespace check_graph

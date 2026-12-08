@@ -118,6 +118,10 @@ std::string NeuralMWPMPlugin::family() const {
 
 void NeuralMWPMPlugin::configure(const DecoderConfig& cfg) {
     cfg_ = cfg;
+    // Retired (batch 10): the correction paths below are drawn on the
+    // pre-repair lattice geometry and do not reproduce the syndrome of the
+    // planar code; the guidance coefficients were tuned on that lattice.
+    throw std::runtime_error("neural_mwpm is retired: its matching paths assume the pre-repair lattice (k = 0) and fail to reproduce the syndrome on the planar code; use --decoder=mwpm (optionally with --weight_mode=llr)");
 
     std::string new_path;
     const auto it = cfg.string_params.find("neural_model");

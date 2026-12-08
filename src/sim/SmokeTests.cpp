@@ -3,6 +3,7 @@
 #include <cmath>
 #include <iostream>
 #include <memory>
+#include <random>
 
 #include "codes/LDPCGenerator.h"
 #include "core/DecoderConfig.h"
@@ -18,6 +19,7 @@
 #include "sim/LDPCSimulation.h"
 #include "sim/SurfaceSimulation.h"
 #include "LLRWeightField.h"
+#include "surface/BlossomMWPM.h"
 #include "surface/MWPMDecoder.h"
 #include "surface/SurfaceCode.h"
 #include "utils/BSCChannel.h"
@@ -55,6 +57,32 @@ public:
 
 bool run_self_tests(const BeliefPropagation::Params& params) {
     std::cout << "[selftest] running...\n";
+
+    // Exact matching: the blossom solver must reach the optimum of an
+    // exhaustive dynamic program on random complete graphs, including graphs
+    // with many ties (small weight ranges) and very large weights.
+    {
+        std::mt19937_64 rng(20261208);
+        int instances = 0;
+        for (int n = 2; n <= 16; n += 2) {
+            for (int range : {1, 3, 10, 1000, 100000000}) {
+                for (int rep = 0; rep < 12; ++rep) {
+                    std::uniform_int_distribution<int> dist(0, range);
+                    std::vector<std::vector<int>> w(n, std::vector<int>(n, 0));
+                    for (int i = 0; i < n; ++i)
+                        for (int j = i + 1; j < n; ++j) w[i][j] = w[j][i] = dist(rng);
+                    const auto pb = BlossomMWPM::solve(w);
+                    const auto pd = BlossomMWPM::solveBruteForce(w);
+                    if (BlossomMWPM::matchingWeight(w, pb) != BlossomMWPM::matchingWeight(w, pd)) {
+                        std::cerr << "[selftest] blossom matching not optimal (n=" << n << ", range=" << range << ")\n";
+                        return false;
+                    }
+                    ++instances;
+                }
+            }
+        }
+        std::cout << "[selftest] blossom MWPM optimal on " << instances << " random instances\n";
+    }
 
     // LDPC sanity on a small deterministic PEG code.
     const int m = 100;

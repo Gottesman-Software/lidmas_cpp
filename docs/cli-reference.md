@@ -16,7 +16,7 @@ If you built from source only, replace `lidmas` with `./build/lidmas`.
   - Selects LDPC engine routing (same behavior as default).
 - `lidmas --qec=css_demo`
   - Runs CSS demo using BP decoder core (requires `--css_spec` or `--css_hx/--css_hz/--css_lx/--css_lz`).
-- `lidmas --surface_demo=stub|mwpm|uf|neural_mwpm|bp` (use `--mode=gkp` for a sigma sweep)
+- `lidmas --surface_demo=stub|mwpm|uf|bp` (use `--mode=gkp` for a sigma sweep)
 - `--demo_sigma_start/--demo_sigma_end/--demo_sigma_step` (surface demo sigma sweep)
 - `--demo_sigma_values=0.10,0.15,0.20` (explicit surface demo sigma values)
 - `--demo_d=5` (surface demo distance)
@@ -40,7 +40,7 @@ If you built from source only, replace `lidmas` with `./build/lidmas`.
 
 ```bash
 lidmas --engine=surface --surface_threshold \
-  --decoder=<mwpm|uf|neural_mwpm|bp> \
+  --decoder=<mwpm|uf|bp> \
   --d=3,5,7 \
   --mode=<pauli|hybrid|gkp> \
   --trials=2000 \

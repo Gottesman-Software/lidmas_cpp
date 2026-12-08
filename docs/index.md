@@ -44,7 +44,7 @@ cmake --build build -j
 ## Core capabilities
 
 - Surface-code simulation with configurable code distance and trial counts.
-- Decoder plugins: `mwpm`, `uf`, `neural_mwpm`.
+- Decoder plugins: `mwpm`, `uf`, `bp` (`neural_mwpm` is retired).
 - Noise modes:
   - `pauli`: sweep logical error rate versus physical Pauli error rate `p`.
   - `hybrid`: sweep logical error rate versus CV displacement scale `sigma`.

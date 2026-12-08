@@ -270,9 +270,8 @@ std::vector<SurfaceStubPointStats> run_surface_sweep(const SurfaceSweepConfig& c
                 correction_weight_sum += SurfacePipeline::correctionWeight(corr, code.n());
                 const std::vector<int> residual_ex = SurfacePipeline::applyCorrection(syn.ex, corr, code.n());
 
-                const bool logical_fail =
-                    (dot_mod2(residual_ex, code.logicalXSupport()) != 0) ||
-                    (dot_mod2(residual_ex, code.logicalZSupport()) != 0);
+                // X errors only: test against the X-error test vector only.
+                const bool logical_fail = dot_mod2(residual_ex, code.logicalXSupport()) != 0;
                 if (logical_fail) logical_fail_sum++;
             }
         }

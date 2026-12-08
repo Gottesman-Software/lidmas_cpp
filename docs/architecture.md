@@ -14,7 +14,7 @@ Surface decoders are exposed via a shared interface and registered through plugi
 
 - `mwpm`
 - `uf`
-- `neural_mwpm`
+- `neural_mwpm` (retired: it assumed the pre-repair lattice; see `docs/thesis-validation-findings.md`)
 
 This enables controlled decoder swaps without changing the experiment harness.
 

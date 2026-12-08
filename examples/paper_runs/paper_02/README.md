@@ -61,6 +61,7 @@ Neural decoder behavior:
 - Default model path: `examples/decoder_comparison/trained_model.json`
 - Override with `LIDMAS_NEURAL_MODEL=/path/to/model.json`
 - If model is missing, `neural_mwpm` is skipped with a warning
+- `neural_mwpm` is now retired and the CLI refuses it (see `docs/thesis-validation-findings.md`)
 
 Override decoder list:
 
