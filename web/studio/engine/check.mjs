@@ -7,7 +7,7 @@ import { readFileSync, mkdtempSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import createEngine from '../public/engine/lidmas_engine.js';
+import createEngine from './lidmas_engine.js';
 
 const E = await createEngine();
 const [native, gkp] = process.argv.slice(2);
