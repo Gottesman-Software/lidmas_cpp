@@ -13,6 +13,10 @@
 </script>
 </head>
 <body>
+<script>
+  // before first paint: the theme from the link, else the one chosen earlier, else dark
+  (function () { var t = new URLSearchParams(location.search).get('theme'); try { t = t || localStorage.getItem('lidmas-theme'); } catch (e) {} document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark'; })();
+</script>
 <div class="app">
   <header class="bar">
     <div class="brand"><b>LiDMaS+</b><span class="web" title="The LiDMaS+ C++ engine compiled to WebAssembly, running in your browser">web</span></div>
@@ -31,6 +35,10 @@
       </select></label>
       <label>Shot<select id="sel-shot"></select></label>
     </div>
+    <button id="btn-theme" class="theme-btn" aria-label="Switch to the light theme" title="Light or dark theme">
+      <svg class="i-moon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M20.4 14.2A8.6 8.6 0 0 1 9.8 3.6a.6.6 0 0 0-.8-.7 9.8 9.8 0 1 0 12.1 12.1.6.6 0 0 0-.7-.8z" fill="currentColor"/></svg>
+      <svg class="i-sun" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="4.4" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3 7 7M17 17l1.7 1.7M18.7 5.3 17 7M7 17l-1.7 1.7"/></g></svg>
+    </button>
     <button id="btn-analysis" class="analysis-btn">Analysis</button>
   </header>
 

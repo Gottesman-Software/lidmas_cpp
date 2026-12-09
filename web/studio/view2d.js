@@ -1,7 +1,8 @@
 // The 2D view: the same shot drawn flat, as the usual surface-code diagram. One board per
 // decoder on show. It reads the same shot and the same timeline as the 3D view.
-const COL = { x: '#ff6a1a', z: '#2f7dff', xIdle: '#5a2c14', zIdle: '#16306e', xPath: '#ffb27a', zPath: '#8fbcff', bad: '#ff3048' };
-const TILE = [58, 68, 84], GLOW = [255, 233, 168];
+import { theme } from './theme.js';
+const BASE = { x: '#ff6a1a', z: '#2f7dff', bad: '#ff3048' };
+const GLOW = [255, 233, 168];
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const ease = (v) => { v = clamp01(v); return v * v * (3 - 2 * v); };
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -34,7 +35,8 @@ export function draw2d(cv, { layout, shot, decs, t, sqrtPi, zoom = 1, pan = [0, 
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   const ctx = cv.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = '#070a0f';
+  const COL = { ...BASE, ...theme().flat }, TILE = COL.tile;
+  ctx.fillStyle = COL.bg;
   ctx.fillRect(0, 0, w, h);
   const N = 2 * layout.d - 1, C = (N - 1) / 2, nb = decs.length, tall = nb > 1 && w < h;
   const top = 64, bottom = Math.min(124, h * 0.2), side = 20, gap = nb > 1 ? 28 : 0;
@@ -54,8 +56,8 @@ export function draw2d(cv, { layout, shot, decs, t, sqrtPi, zoom = 1, pan = [0, 
     const half = ((N + 1.3) * u) / 2;
     tags.push({ x: cx, y: Math.max(zoom > 1 ? 104 : 40, cy - half - 6) });
     geom.boards.push({ cx, cy });
-    ctx.fillStyle = '#131924';
-    ctx.strokeStyle = '#232c3b';
+    ctx.fillStyle = COL.board;
+    ctx.strokeStyle = COL.boardLine;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.roundRect(cx - half, cy - half, 2 * half, 2 * half, Math.min(10, u * 0.5));
@@ -63,7 +65,7 @@ export function draw2d(cv, { layout, shot, decs, t, sqrtPi, zoom = 1, pan = [0, 
     ctx.stroke();
 
     // lattice: each check joined to the modes it measures
-    ctx.strokeStyle = 'rgba(108, 119, 137, 0.38)';
+    ctx.strokeStyle = COL.lattice;
     ctx.lineWidth = Math.max(0.5, u * 0.03);
     ctx.beginPath();
     for (const list of [layout.z_checks, layout.x_checks]) for (const c of list) for (const q of c.support) { ctx.moveTo(X(c.g), Y(c.g)); ctx.lineTo(X(layout.data[q]), Y(layout.data[q])); }
@@ -117,7 +119,7 @@ export function draw2d(cv, { layout, shot, decs, t, sqrtPi, zoom = 1, pan = [0, 
 
     // shifts (white beads) and flips (orange X, blue Z; red when left in a failing chain)
     const scale = (u * 0.74) / sqrtPi, br = Math.max(0.8, u * 0.055);
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = COL.bead;
     ctx.beginPath();
     layout.data.forEach((g, i) => {
       const q = lerp(lerp(0, shot.x.k[i] * sqrtPi + shot.x.res[i], e[0]), shot.x.res[i], e[1]) * scale;

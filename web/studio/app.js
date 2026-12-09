@@ -11,6 +11,7 @@ import { createLab, MODELS, nativeLabCmd, labSetting, wilson } from './lab.js';
 import { DISTANCES, planarLayout } from './layout.js';
 import { draw2d, modeAt } from './view2d.js';
 import { structureChecks, decoderPatterns } from './verify.js';
+import { theme, themeName, setTheme, onTheme } from './theme.js';
 
 const $ = (id) => document.getElementById(id);
 const ENGINE_RELEASE = '1.3.0';                      // the LiDMaS+ release the engine was compiled from
@@ -37,7 +38,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x070a0f);
+scene.background = new THREE.Color(theme().scene);
 const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 900);
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
@@ -73,11 +74,11 @@ const G = { box: new THREE.BoxGeometry(1, 1, 1), sph: new THREE.SphereGeometry(1
 const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.4, metalness: 0.1, ...o });
 const lit = (color, k = 1) => new THREE.MeshStandardMaterial({ color: 0x000000, emissive: color, emissiveIntensity: k });
 const MAT = {
-  slab: std(0x161c27, { roughness: 0.45, metalness: 0.3 }),
-  line: std(0x6c7789, { roughness: 0.6 }),
-  tile: std(0x3a4454, { roughness: 0.25, metalness: 0.3 }),
-  plate: { x: std(0x6b3214, { roughness: 0.5 }), z: std(0x16337a, { roughness: 0.5 }) },
-  bead: lit(0xffffff, 1.6),
+  slab: std(theme().slab, { roughness: 0.45, metalness: 0.3 }),
+  line: std(theme().line, { roughness: 0.6 }),
+  tile: std(theme().tile, { roughness: 0.25, metalness: 0.3 }),
+  plate: { x: std(theme().plateX, { roughness: 0.5 }), z: std(theme().plateZ, { roughness: 0.5 }) },
+  bead: lit(theme().bead, 1.6),
   flip: { x: lit(COL.x, 1.5), z: lit(COL.z, 1.9) },
   bad: lit(COL.bad, 2.2),
   tube: { x: lit(COL.x, 2.0), z: lit(COL.z, 2.5) },
@@ -88,7 +89,7 @@ let boards = [], C = 0, N = 0, vertical = false;
 const P = (g, y = 0) => new THREE.Vector3(g[0] - C, y, g[1] - C);
 const decs = () => (state.dec === 'both' ? ['hard', 'analog'] : [state.dec]);
 const CHECKS = (s) => (s === 'x' ? layout.z_checks : layout.x_checks);
-const PLATE = { x: 0x6b3214, z: 0x16337a };
+const PLATE = { x: theme().plateX, z: theme().plateZ };
 
 const dummy = new THREE.Object3D();
 function instanced(group, geo, mat, items) {              // items: [position, [sx, sy, sz]]
@@ -195,7 +196,7 @@ function buildMarks() {
     layout.data.forEach((g, i) => {
       // Flip probability the analog decoder assigns to this mode; only clearly doubtful modes glow.
       const doubt = b.dec === 'analog' ? clamp01((2 * Math.max(shot.x.p[i], shot.z.p[i]) - 0.3) / 0.7) : 0;
-      if (doubt > 0) marks.glow.push({ doubt, m: add(G.box, std(0x3a4454, { roughness: 0.25, metalness: 0.3, emissive: COL.glow, emissiveIntensity: 0 }), P(g, 0.001), [CELL * 1.002, 0.1, CELL * 1.002]) });
+      if (doubt > 0) marks.glow.push({ doubt, m: add(G.box, std(theme().tile, { roughness: 0.25, metalness: 0.3, emissive: COL.glow, emissiveIntensity: 0 }), P(g, 0.001), [CELL * 1.002, 0.1, CELL * 1.002]) });
       const both = ['x', 'z'].every((s) => odd(shot[s].k[i]) || shot[s][b.dec][i]);
       for (const s of ['x', 'z']) {
         const flip = odd(shot[s].k[i]), left = flip ^ shot[s][b.dec][i];   // left: still wrong after the correction
@@ -549,6 +550,22 @@ $('btn-draw-done').onclick = () => exitDraw();
 $('btn-draw-clear').onclick = () => { draw.x.fill(0); draw.z.fill(0); redraw(); };
 for (const b of ['x', 'z']) $('btn-brush-' + b).onclick = () => { draw.brush = b; $('btn-brush-x').classList.toggle('on', b === 'x'); $('btn-brush-z').classList.toggle('on', b === 'z'); };
 
+// ------------------------------------------------------------- theme
+function paintTheme(p, name) {
+  scene.background.set(p.scene);
+  MAT.slab.color.set(p.slab); MAT.line.color.set(p.line); MAT.tile.color.set(p.tile);
+  MAT.plate.x.color.set(p.plateX); MAT.plate.z.color.set(p.plateZ); MAT.bead.emissive.set(p.bead);
+  PLATE.x = p.plateX; PLATE.z = p.plateZ;
+  bloom.enabled = p.bloom;                         // a glow pass washes out a light background
+  const next = name === 'light' ? 'dark' : 'light';
+  $('btn-theme').setAttribute('aria-label', `Switch to the ${next} theme`);
+  renderer.toneMapping = p.bloom ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;   // filmic mapping greys a white page
+  if (boards.length) { buildBoards(false); if (shot) { buildMarks(); renderStep(); } }
+}
+onTheme(paintTheme);
+paintTheme(theme(), themeName());
+$('btn-theme').onclick = () => setTheme(themeName() === 'light' ? 'dark' : 'light');
+
 // ------------------------------------------------------------- verify this code
 let verifyJob = null;
 const vrow = (r) => `<div class="vrow ${r.ok === null ? 'wait' : r.ok ? 'ok' : 'bad'}"><i>${r.ok === null ? '…' : r.ok ? '✓' : '✗'}</i><b>${r.title}</b><span>${r.text}</span></div>`;
@@ -608,6 +625,7 @@ $('sel-algo').onchange = (e) => { state.algo = e.target.value; renderLive(); };
 // A link that reopens the page on exactly what is on screen.
 function shareLink() {
   const q = new URLSearchParams();
+  if (themeName() === 'light') q.set('theme', 'light');
   if (state.noise !== 'code_capacity') { q.set('noise', state.noise); if (state.noise === 'phenomenological' && lab.view.shot) { q.set('pseed', lab.view.shot.seed); q.set('pt', Math.round(lab.view.t * 100) / 100); } }
   else {
     q.set('d', state.d);

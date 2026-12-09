@@ -3,15 +3,16 @@
 // (live.js: phenomShot), on the lattice of layout.js.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { theme } from './theme.js';
 
-const COL = { x: 0xff6a1a, z: 0x2f7dff, xIdle: 0x4a2412, zIdle: 0x13285c, xPath: 0xffb27a, zPath: 0x8fbcff, slab: 0x18202e, meas: 0xffffff, bad: 0xff3048 };
+const BASE = { x: 0xff6a1a, z: 0x2f7dff, bad: 0xff3048 };
 const UP = new THREE.Vector3(0, 1, 0);
 
 export function createStack(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x070a0f);
+  scene.background = new THREE.Color(theme().stack.bg);
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 2000);
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
@@ -20,7 +21,7 @@ export function createStack(canvas) {
   sun.position.set(-5, 14, 8);
   scene.add(sun);
 
-  let root = null, layers = [], match = null, hidden = [], state = null;
+  let root = null, layers = [], match = null, hidden = [], state = null, drawn = null;
   const show = { x: true, z: true, errors: true };
 
   function dispose() {
@@ -47,9 +48,12 @@ export function createStack(canvas) {
 
   function build(layout, shot) {
     dispose();
+    drawn = { layout, shot };
+    const COL = { ...BASE, ...theme().stack };
+    scene.background.set(theme().stack.bg);
     root = new THREE.Group();
     scene.add(root);
-    const N = 2 * layout.d - 1, C = (N - 1) / 2, H = Math.max(1.7, N * 0.2), L = shot.layers;
+    const N = 2 * layout.d - 1, C = (N - 1) / 2, L = shot.layers, H = Math.max(1, (1.15 * N) / Math.max(1, L - 1));   // the stack is about as tall as it is wide
     const P = (g, l, dy = 0) => new THREE.Vector3(g[0] - C, l * H + dy, g[1] - C);
     const checks = { x: layout.z_checks, z: layout.x_checks };
     const touch = { x: layout.data.map(() => []), z: layout.data.map(() => []) };
@@ -64,7 +68,7 @@ export function createStack(canvas) {
       const g = new THREE.Group();
       root.add(g);
       layers.push(g);
-      const slab = new THREE.Mesh(new THREE.BoxGeometry(N + 1.2, 0.04, N + 1.2), new THREE.MeshBasicMaterial({ color: COL.slab, transparent: true, opacity: 0.55, depthWrite: false }));
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(N + 1.2, 0.04, N + 1.2), new THREE.MeshBasicMaterial({ color: COL.slab, transparent: true, opacity: COL.slabOpacity, depthWrite: false }));
       slab.position.set(0, l * H - 0.06, 0);
       g.add(slab);
       for (const s of ['x', 'z']) {
@@ -123,6 +127,8 @@ export function createStack(canvas) {
 
   return {
     build, render,
+    // redraw in the colours of the current theme, keeping the camera where the reader left it
+    retheme() { if (!drawn) { scene.background.set(theme().stack.bg); return; } const p = camera.position.clone(), q = controls.target.clone(); build(drawn.layout, drawn.shot); camera.position.copy(p); controls.target.copy(q); controls.update(); },
     setShow(k, v) { show[k] = v; },
     zoom(f) { const o = camera.position.clone().sub(controls.target); o.setLength(Math.min(controls.maxDistance, Math.max(controls.minDistance, o.length() / f))); camera.position.copy(controls.target).add(o); },
     snapshot(t) { render(t); return canvas.toDataURL('image/jpeg', 0.9); },

@@ -12,6 +12,7 @@
 //   lg_decode decode an error pattern supplied by the caller
 //
 // Build: web/studio/engine/build.sh
+#include <unordered_map>
 #include <cmath>
 #include <cstdint>
 #include <map>
@@ -114,6 +115,39 @@ void correction(const EdgeList& el, const std::vector<double>& w, const std::vec
         const auto res = pm::decode_detection_events_for_up_to_64_observables(ug.get_mwpm(), events);
         for (size_t b = 0; b < 64 && base + b < n; ++b)
             if ((res.obs_mask >> b) & 1ULL) corr[base + b] = 1;
+    }
+}
+
+// The same question for a large graph (a stack of rounds), answered in one decode: PyMatching
+// returns the matched edges as pairs of nodes, which are mapped back to edge indices. Where
+// several edges join the same two nodes, the lightest one stands for them, as in the merge above.
+void correctionEdges(const EdgeList& el, const std::vector<double>& w, const std::vector<uint64_t>& events,
+                     std::vector<uint8_t>& corr) {
+    const size_t n = el.size();
+    corr.assign(n, 0);
+    if (events.empty()) return;
+    pm::UserGraph ug(static_cast<size_t>(el.num_nodes), 1);
+    std::unordered_map<uint64_t, size_t> at;
+    const auto key = [&](int64_t a, int64_t b) {
+        if (b >= 0 && b < a) std::swap(a, b);
+        return (static_cast<uint64_t>(a) << 32) | static_cast<uint32_t>(b < 0 ? 0xffffffffu : static_cast<uint32_t>(b));
+    };
+    for (size_t e = 0; e < n; ++e) {
+        std::vector<size_t> o;
+        if (el.obs[e]) o.push_back(0);
+        if (el.v[e] < 0)
+            ug.add_or_merge_boundary_edge(el.u[e], o, w[e], -1.0, pm::SMALLEST_WEIGHT);
+        else
+            ug.add_or_merge_edge(el.u[e], el.v[e], o, w[e], -1.0, pm::SMALLEST_WEIGHT);
+        const auto it = at.find(key(el.u[e], el.v[e]));
+        if (it == at.end()) at.emplace(key(el.u[e], el.v[e]), e);
+        else if (w[e] < w[it->second]) it->second = e;
+    }
+    std::vector<int64_t> pairs;
+    pm::decode_detection_events_to_edges(ug.get_mwpm_with_search_graph(), events, pairs);
+    for (size_t i = 0; i + 1 < pairs.size(); i += 2) {
+        const auto it = at.find(key(pairs[i] < 0 ? pairs[i + 1] : pairs[i], pairs[i] < 0 ? -1 : pairs[i + 1]));
+        if (it != at.end()) corr[it->second] ^= 1;
     }
 }
 
@@ -301,7 +335,7 @@ EMSCRIPTEN_KEEPALIVE double* lg_phenom_shot(int d, double sigma, double sigma_me
             det[i] = dt[i];
             if (dt[i]) events.push_back(i);
         }
-        correction(el, w, events, corr);
+        correctionEdges(el, w, events, corr);
         int predicted = 0;
         for (size_t e = 0; e < el.size(); ++e) {
             if (!corr[e]) continue;

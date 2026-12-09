@@ -34,7 +34,7 @@ for (const d of DISTANCES) {
 // every detection event, and the outcome must be the parity of error plus correction on the logical.
 const { phenomShot } = await import('../live.js');
 let pshots = 0;
-for (const d of [3, 5, 7, 9]) {
+for (const d of [3, 5, 7, 9, 21]) {
   const L = planarLayout(d), checks = { x: L.z_checks, z: L.x_checks };
   const logical = { x: Array.from({ length: d }, (_, j) => j), z: Array.from({ length: d }, (_, y) => y * d) };
   for (let seed = 1; seed <= 15; seed++) {
@@ -55,5 +55,5 @@ for (const d of [3, 5, 7, 9]) {
     pshots++;
   }
 }
-console.log(`rounds view agrees with the engine: ${pshots} phenomenological shots, d = 3 to 9`);
+console.log(`rounds view agrees with the engine: ${pshots} phenomenological shots, d = 3 to 21`);
 console.log(`lattice agrees with the engine: ${shots} shots, d = ${DISTANCES[0]} to ${DISTANCES[DISTANCES.length - 1]}`);
