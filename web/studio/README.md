@@ -40,7 +40,10 @@ that address. three.js is loaded from jsDelivr.
   and reports rates, with the native command for each run, next to reference tables computed
   natively (`data/rates_models.json`, built by `data/make_rates_models.py`). For phenomenological
   noise it also draws single shots as a stack of measurement rounds in 3D, with the matching
-  running through space and time (`stack.js`, distances up to 11). The code for the panel is `lab.js`.
+  running through space and time (`stack.js`). The code for the panel is `lab.js`.
+- **Light and dark themes**: the moon/sun button in the top bar; the choice is remembered in the
+  browser and `?theme=light` opens the light one. Page colours are CSS tokens in `style.css`, canvas
+  colours are in `theme.js`.
 - **Verify this code** (`verify.js`): computes the code parameters, checks that the stabilizers
   commute and the logical operators are valid, finds the distance exactly by a shortest-odd-cycle
   search, and has the decoder correct every error of weight up to (d - 1) / 2.

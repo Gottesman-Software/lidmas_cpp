@@ -99,7 +99,7 @@ if (gkp) {
   const { phenomShot } = await import('../live.js');
   const dir = mkdtempSync(join(tmpdir(), 'lg-'));
   let same = 0, n = 0;
-  for (const [d, sigma, sm, rounds] of [[3, 0.42, 0.42, 0], [5, 0.42, 0.42, 0], [5, 0.44, 0.3, 3], [7, 0.42, 0.42, 0]]) for (let seed = 1; seed <= 12; seed++) {
+  for (const [d, sigma, sm, rounds] of [[3, 0.42, 0.42, 0], [3, 0.5, 0.5, 0], [5, 0.42, 0.42, 0], [5, 0.44, 0.3, 3], [7, 0.42, 0.42, 0], [9, 0.44, 0.44, 0], [13, 0.42, 0.42, 0]]) for (let seed = 1; seed <= 40; seed++) {
     const out = join(dir, `s_${d}_${seed}.csv`);
     execFileSync(gkp, ['--noise=phenomenological', `--d=${d}`, `--sigma=${sigma}`, `--sigma-meas=${sm}`, ...(rounds ? [`--rounds=${rounds}`] : []), '--shots=1', `--seed=${seed}`, `--out=${out}`], { stdio: 'pipe' });
     const rows = readFileSync(out, 'utf8').trim().split('\n'), head = rows[0].split(','), row = rows[1].split(',');

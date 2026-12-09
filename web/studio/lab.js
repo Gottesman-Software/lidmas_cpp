@@ -3,6 +3,7 @@
 // no shot animation for them.
 import { ALGOS, runBlock, phenomShot } from './live.js';
 import { createStack } from './stack.js';
+import { onTheme } from './theme.js';
 
 const $ = (id) => document.getElementById(id);
 const pct = (v) => (v >= 0.1 ? (100 * v).toFixed(1) : v >= 0.01 ? (100 * v).toFixed(2) : (100 * v).toPrecision(2)) + ' %';
@@ -51,18 +52,26 @@ function refChart(rows, d0, s0, color, xlabel) {
   const ds = [...new Set(rows.map((r) => r.d))].sort((a, b) => a - b), ss = [...new Set(rows.map((r) => r.s))].sort((a, b) => a - b);
   const step = ss[1] - ss[0], x = (v) => left + pw * ((v - ss[0] + step / 2) / (ss[ss.length - 1] - ss[0] + step));
   const lo = Math.log10(3e-5), hi = Math.log10(0.6), y = (v) => top + ph * (1 - (Math.log10(Math.min(0.6, Math.max(3e-5, v))) - lo) / (hi - lo));
-  let out = `<rect x="${left}" y="${top}" width="${pw}" height="${ph}" fill="#111722"/>`;
-  for (const t of [1e-4, 1e-3, 1e-2, 1e-1]) out += `<line x1="${left}" x2="${left + pw}" y1="${y(t)}" y2="${y(t)}" stroke="#222b3a"/><text x="${left - 7}" y="${y(t) + 3.5}" text-anchor="end" class="rt">${t * 100} %</text>`;
+  let out = `<rect x="${left}" y="${top}" width="${pw}" height="${ph}" fill="var(--chart-bg)"/>`;
+  for (const t of [1e-4, 1e-3, 1e-2, 1e-1]) out += `<line x1="${left}" x2="${left + pw}" y1="${y(t)}" y2="${y(t)}" stroke="var(--chart-grid)"/><text x="${left - 7}" y="${y(t) + 3.5}" text-anchor="end" class="rt">${t * 100} %</text>`;
   for (const v of ss) out += `<text x="${x(v)}" y="${top + ph + 15}" text-anchor="middle" class="rt">${String(+v.toFixed(3)).replace(/^0/, '')}</text>`;
-  if (ss.includes(s0)) out += `<rect x="${x(s0) - 9}" y="${top}" width="18" height="${ph}" fill="#fff" opacity=".07"/>`;
+  if (ss.includes(s0)) out += `<rect x="${x(s0) - 9}" y="${top}" width="18" height="${ph}" fill="var(--text)" opacity=".07"/>`;
+  const labels = [];
   ds.forEach((d, j) => {
     const cur = d === d0, op = cur ? 1 : (0.22 + 0.78 * (j / Math.max(1, ds.length - 1))).toFixed(2);
     const pts = rows.filter((r) => r.d === d && r.k > 0).sort((a, b) => a.s - b.s);
     if (!pts.length) return;
     out += `<path d="${pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.s).toFixed(1)} ${y(p.k / p.n).toFixed(1)}`).join('')}" fill="none" stroke="${color}" stroke-width="${cur ? 3 : 1.5}" opacity="${op}" stroke-linejoin="round"/>`;
     for (const p of pts) out += `<circle cx="${x(p.s)}" cy="${y(p.k / p.n)}" r="${cur ? 3.6 : 2.4}" fill="${color}" opacity="${op}"><title>d = ${d}, ${xlabel} = ${p.s}: ${pct(p.k / p.n)} (${p.k} of ${p.n.toLocaleString()} trials)</title></circle>`;
-    if (j === 0 || j === ds.length - 1 || cur) { const e = pts[0], low = y(e.k / e.n) > top + ph - 16; out += `<text x="${x(e.s) + (low ? 8 : 0)}" y="${y(e.k / e.n) + (low ? 4 : -8)}" text-anchor="${low ? 'start' : 'middle'}" class="rl">d = ${d}</text>`; }
+    if (j === 0 || j === ds.length - 1 || cur) labels.push({ d, first: pts[0], last: pts[pts.length - 1] });
   });
+  // Name the smallest, the largest and the current distance at the end of the lines where they are
+  // furthest apart, and push the names apart where they would still touch.
+  const gap = (k) => { const ys = labels.map((l) => y(l[k].k / l[k].n)).sort((a, b) => a - b); return ys.length > 1 ? Math.min(...ys.slice(1).map((v, i) => v - ys[i])) : 99; };
+  const end = gap('last') > gap('first') ? 'last' : 'first';
+  const placed = labels.map((l) => ({ d: l.d, px: x(l[end].s), py: y(l[end].k / l[end].n) })).sort((a, b) => a.py - b.py);
+  for (let i = 1; i < placed.length; i++) placed[i].py = Math.max(placed[i].py, placed[i - 1].py + 13);
+  for (const l of placed) out += end === 'last' ? `<text x="${l.px + 8}" y="${l.py + 4}" class="rl">d = ${l.d}</text>` : `<text x="${l.px - 8}" y="${l.py + 4}" text-anchor="end" class="rl rl-bg">d = ${l.d}</text>`;
   out += `<text x="${left + pw / 2}" y="${H - 5}" text-anchor="middle" class="ra">${xlabel}</text>`;
   return `<svg viewBox="0 0 ${W} ${H}" class="refchart" role="img" aria-label="Reference logical error rates against noise, one line per code distance">${out}</svg>`;
 }
@@ -82,6 +91,7 @@ export function createLab({ engine, distances, root, side, layoutOf, refs }) {
   const formRoot = root.querySelector('#lab-form');
   const stack = createStack(root.querySelector('#stack'));
   const view = { shot: null, t: 0, playing: false, last: 0 };
+  onTheme(() => stack.retheme());
   const tEnd = () => (view.shot ? view.shot.layers + 1 : 1);
 
   function stackCaption() {
@@ -127,7 +137,12 @@ export function createLab({ engine, distances, root, side, layoutOf, refs }) {
   for (const [id, k] of [['st-x', 'x'], ['st-z', 'z'], ['st-err', 'errors']]) $(id).onclick = (e) => { const on = !e.currentTarget.classList.contains('on'); e.currentTarget.classList.toggle('on', on); stack.setShow(k, on); };
   $('st-in').onclick = () => stack.zoom(1.25);
   $('st-out').onclick = () => stack.zoom(1 / 1.25);
-  const SHOT_MAX_D = 11;
+  // Keep the rounds view on the code and noise the form shows.
+  function follow() {
+    if (model !== 'phenomenological') return;
+    const v = values.phenomenological, sh = view.shot, R = v.rounds > 0 ? v.rounds : v.d;
+    if (!sh || sh.d !== v.d || sh.sigma !== v.a || sh.sigmaMeas !== v.b || sh.rounds !== R) showShot(sh ? sh.seed : 3);
+  }
   const values = { phenomenological: { d: 5, a: 0.4, b: 0.4, rounds: 0, decoder: 'hard', algo: 'mwpm' }, circuit_level: { d: 5, a: 0.16, b: 0, rounds: 0, decoder: 'analog', algo: 'mwpm' } };
 
   function renderForm() {
@@ -152,11 +167,11 @@ export function createLab({ engine, distances, root, side, layoutOf, refs }) {
       const err = read();
       $('lab-error').hidden = !err;
       if (err) { $('lab-error').textContent = err; return; }
-      if (values.phenomenological.d > SHOT_MAX_D) { $('lab-error').hidden = false; $('lab-error').textContent = `The rounds view is drawn for distances up to ${SHOT_MAX_D}; trials run at every distance.`; return; }
       showShot(1 + Math.floor(Math.random() * 999999999));
     };
     if ($('lab-refdec')) $('lab-refdec').onchange = (e) => { v.decoder = e.target.value; renderForm(); };
-    $('lab-d').onchange = (e) => { read(); v.d = +e.target.value; renderForm(); };
+    $('lab-d').onchange = (e) => { read(); v.d = +e.target.value; renderForm(); if (!read()) follow(); };
+    formRoot.querySelectorAll('input').forEach((el) => el.addEventListener('change', () => { if (!read()) follow(); }));
     $('lab-decoder').onchange = (e) => { read(); v.decoder = e.target.value; renderForm(); };
     $('lab-form').onsubmit = (e) => { e.preventDefault(); start(); };
   }
@@ -172,7 +187,7 @@ export function createLab({ engine, distances, root, side, layoutOf, refs }) {
     return `<div class="lab-ref">
       <h3>Reference rates (native engine)</h3>
       <p class="note">${what}, exact matching. ${(2 * R.shots).toLocaleString()} trials per point, seed ${refs.seed}. Lines are code distances, fainter for small codes; they cross near the threshold. Points with no failure are left out.</p>
-      ${refChart(rows, v.d, v.a, model === 'circuit_level' && v.decoder === 'analog' ? '#1fb5a3' : '#8b6ff0', model === 'phenomenological' ? 'σ' : 'σ_gkp')}
+      ${refChart(rows, v.d, v.a, model === 'circuit_level' && v.decoder === 'analog' ? 'var(--analog)' : 'var(--hard)', model === 'phenomenological' ? 'σ' : 'σ_gkp')}
       <p class="note">${here ? `At this setting: ${here.k ? `${pct(here.k / here.n)} (${pct(lo)} to ${pct(hi)})` : `no failure, below ${pct(hi)}`}.` : 'Your current setting is not a point of this table; run trials to measure it.'}${rows.some((r) => r.d === v.d) ? '' : ` The table stops at d = ${Math.max(...rows.map((r) => r.d))}.`}</p>
     </div>`;
   }
@@ -192,6 +207,7 @@ export function createLab({ engine, distances, root, side, layoutOf, refs }) {
     const err = read(), box = $('lab-error');
     box.hidden = !err;
     if (err) { box.textContent = err; return; }
+    follow();
     const v = values[model], key = [model, v.d, v.a, v.b, v.rounds, v.decoder, v.algo].join('|');
     // The same setting again continues its run with further blocks, so the total still equals one native run.
     let r = results.find((q) => q.key === key);
