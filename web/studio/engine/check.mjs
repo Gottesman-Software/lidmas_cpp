@@ -1,15 +1,15 @@
-// Checks the WebAssembly engine. Run from ui/web/engine:  node check.mjs [native_binary] [lidmas_gkp_binary]
-//   1. shot detail is self-consistent with the lattice layout the UI draws (data/shots.json)
-//   2. (optional) bit-for-bit equal to a native build of lidmas_wasm.cpp
-//   3. (optional) failure counts equal the native lidmas_gkp engine's
+// Checks the WebAssembly engine against native builds. Run from web/studio/engine:
+//   node check.mjs <native build of lidmas_wasm.cpp> <lidmas_gkp binary>
+//   1. same flips, syndromes, corrections, outcomes and counts as a native build of lidmas_wasm.cpp
+//   2. same failure counts as the native lidmas_gkp engine
+// (That the shot detail agrees with the lattice the Studio draws is tested in tests/engine.test.ts.)
 import { readFileSync, mkdtempSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import createEngine from './lidmas_engine.js';
+import createEngine from '../public/engine/lidmas_engine.js';
 
 const E = await createEngine();
-const DOC = JSON.parse(readFileSync(new URL('../data/shots.json', import.meta.url)));
 const [native, gkp] = process.argv.slice(2);
 let bad = 0;
 const fail = (msg) => { bad++; console.log('FAIL', msg); };
@@ -24,29 +24,7 @@ const stats = (d, sigma, seed, blocks, analog) => {
   return [E.HEAPF64[p], E.HEAPF64[p + 1]];
 };
 
-// 1. consistency with the UI layout
-let shots = 0;
-for (const d of [3, 5, 7]) {
-  const L = DOC.codes[d];
-  const sectors = [[L.z_checks, L.z_logical ?? L.logical_z], [L.x_checks, L.x_logical ?? L.logical_x]];
-  for (const sigma of [0.3, 0.5, 0.6]) for (let seed = 1; seed <= 200; seed++) {
-    const { n, m, raw, len } = shot(d, sigma, seed);
-    shots++;
-    for (let s = 0; s < 2; s++) {
-      const o = raw.slice(s * len, (s + 1) * len), checks = sectors[s][0];
-      const k = o.slice(0, n), hard = o.slice(3 * n, 4 * n), analog = o.slice(4 * n, 5 * n), syn = o.slice(5 * n, 5 * n + m);
-      const flip = k.map((v) => Math.abs(v) % 2);
-      checks.forEach((c, i) => {
-        const par = (a) => c.support.reduce((t, q) => t ^ a[q], 0);
-        if (par(flip) !== syn[i]) fail(`syndrome d=${d} seed=${seed} sector=${s} check=${i}`);
-        if (par(hard) !== syn[i] || par(analog) !== syn[i]) fail(`correction does not clear check d=${d} seed=${seed} sector=${s} check=${i}`);
-      });
-    }
-  }
-}
-console.log(`1. ${shots} shots: syndromes match the UI layout and every correction clears every check`);
-
-// 2. against the native build of the same file
+// 1. against the native build of the same file
 if (native) {
   let same = 0;
   for (const [d, sigma, seed] of [[3, 0.4, 11], [5, 0.5, 12], [7, 0.55, 13], [7, 0.6, 99]]) {
@@ -61,10 +39,10 @@ if (native) {
     else same++;
     console.log(`   d=${d} σ=${sigma}: 10240 shots/sector, failures x z: hard ${h}, analog ${a}`);
   }
-  console.log(`2. ${same}/4 settings match the native build of lidmas_wasm.cpp (same flips, syndromes, corrections, outcomes and counts)`);
+  console.log(`1. ${same}/4 settings match the native build of lidmas_wasm.cpp (same flips, syndromes, corrections, outcomes and counts)`);
 }
 
-// 3. against the native engine binary
+// 2. against the native engine binary
 if (gkp) {
   const dir = mkdtempSync(join(tmpdir(), 'lg-'));
   let same = 0, n = 0;
@@ -77,7 +55,7 @@ if (gkp) {
     n++;
     if (ref === mine) same++; else fail(`lidmas_gkp d=${d} ${dec}: engine ${ref}, wasm ${mine}`);
   }
-  console.log(`3. ${same}/${n} runs give the same failure counts as the native lidmas_gkp engine`);
+  console.log(`2. ${same}/${n} runs give the same failure counts as the native lidmas_gkp engine`);
 }
 console.log(bad ? `${bad} check(s) FAILED` : 'all checks passed');
 process.exit(bad ? 1 : 0);

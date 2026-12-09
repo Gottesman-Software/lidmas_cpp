@@ -40,5 +40,5 @@ em++ $FLAGS -I"$STIM/src" -I"$PM" -I"$ROOT/src/gkp_engine" "$HERE/lidmas_wasm.cp
   -sMODULARIZE=1 -sEXPORT_ES6=1 -sENVIRONMENT=web,worker,node -sALLOW_MEMORY_GROWTH=1 \
   -sEXPORTED_FUNCTIONS=_lg_modes,_lg_checks,_lg_shot,_lg_stats \
   -sEXPORTED_RUNTIME_METHODS=HEAPF64 \
-  -o "$HERE/lidmas_engine.js"
-ls -l "$HERE/lidmas_engine.js" "$HERE/lidmas_engine.wasm"
+  -o "$HERE/../public/engine/lidmas_engine.js"
+ls -l "$HERE/../public/engine/"

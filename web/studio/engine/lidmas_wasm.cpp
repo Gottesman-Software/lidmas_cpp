@@ -10,7 +10,7 @@
 //             lidmas_gkp.cpp does (same seeding, same sampling order), so the
 //             failure counts equal the native engine's for the same arguments
 //
-// Build: ui/web/engine/build.sh
+// Build: web/studio/engine/build.sh
 #include <cmath>
 #include <cstdint>
 #include <map>
