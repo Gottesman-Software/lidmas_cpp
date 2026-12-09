@@ -26,7 +26,7 @@ const STEPS = [
 
 // ------------------------------------------------------------------------------- state
 let DOC, set, shot, layout;
-const state = { d: 5, sigma: 0.5, dec: 'analog', shot: 0, t: 0, playing: false, view: '3d' };
+const state = { d: 5, sigma: 0.5, dec: 'analog', shot: 0, t: 0, playing: false, view: '3d', zoom2d: 1, pan2d: [0, 0] };
 
 // ------------------------------------------------------------------------------- three
 const canvas = $('view');
@@ -296,7 +296,7 @@ $('btn-copy-shot').onclick = (e) => copyFrom('cmd-shot', e.target);
 $('btn-copy-ref').onclick = (e) => copyFrom('cmd-ref', e.target);
 $('btn-json').onclick = () => {
   const { x, z, seed } = shot;
-  save(`lidmas_shot_d${set.d}_sigma${set.sigma.toFixed(2)}_seed${seed}.json`, 'application/json', JSON.stringify({
+  save(`lidmas_shot_d${set.d}_sigma${set.sigma.toFixed(set.custom ? 3 : 2)}_seed${seed}.json`, 'application/json', JSON.stringify({
     engine: DOC.engine, release: ENGINE_RELEASE, code: `planar surface code, d = ${set.d}`, noise_model: 'code_capacity', sigma: set.sigma, seed,
     fields: 'per sector: k = grid points the shift was rounded by (odd = flip), res = residual shift, p = analog flip probability, syn = fired checks, hard / analog = corrected modes, fail_* = logical error',
     x_sector: x, z_sector: z,
@@ -305,7 +305,7 @@ $('btn-json').onclick = () => {
 $('btn-csv').onclick = () => {
   const rows = ['source,d,sigma,decoder,shots_per_sector,trials,seed,failures,rate,ci95_lo,ci95_hi'];
   const line = (src, q, dec, st, seed) => rows.push([src, q.d, q.sigma, dec, st.trials / 2, st.trials, seed, st.failures, st.rate, st.lo, st.hi].join(','));
-  for (const q of DOC.sets) for (const dec of ['hard', 'analog']) line('reference', q, dec, q.stats[dec], DOC.stat_seed);
+  for (const q of DOC.sets) for (const dec of ['hard', 'analog']) line(q.custom ? 'browser' : 'reference', q, dec, q.stats[dec], DOC.stat_seed);
   for (const [key, r] of Object.entries(live)) {
     if (!r.done) continue;
     const [d, sigma] = key.split('|').map(Number);
@@ -330,16 +330,7 @@ function renderOutcomes() {
     const res = !shown ? '<b class="wait">after the verdict</b>' : failed(dec) ? '<b class="bad">Logical error</b>' : '<b class="ok">Recovered</b>';
     return `<div class="outcome ${decs().includes(dec) ? 'sel' : ''}"><small>${dec} decoder</small>${res}</div>`;
   }).join('');
-  $('btn-analysis2').hidden = !shown;
-  const v = $('verdict');
   const two = boards.length > 1;
-  v.hidden = !shown || two;
-  if (shown && !two) {
-    const bad = failed(state.dec);
-    const where = [shot.x['fail_' + state.dec] && 'X', shot.z['fail_' + state.dec] && 'Z'].filter(Boolean).join(' and ');
-    v.className = 'verdict ' + (bad ? 'bad' : 'ok');
-    v.textContent = bad ? `Logical ${where} error: the correction completed an error chain across the code` : 'Recovered: the logical qubit is intact';
-  }
   for (const b of boards) {
     const where = [shot.x['fail_' + b.dec] && 'X', shot.z['fail_' + b.dec] && 'Z'].filter(Boolean).join(' and ');
     const res = !shown ? '' : where ? `<b class="bad">Logical ${where} error</b>` : '<b class="ok">Recovered</b>';
@@ -351,7 +342,7 @@ function renderOutcomes() {
 
 function renderStats() {
   const st = set.stats, max = Math.max(st.hard.hi, st.analog.hi, 1e-9);
-  $('stat-note').textContent = `d = ${set.d}, σ = ${set.sigma.toFixed(2)} (${set.squeezing_db.toFixed(1)} dB). ${st.hard.trials.toLocaleString()} trials per decoder, 95% interval.`;
+  $('stat-note').textContent = `d = ${set.d}, σ = ${set.sigma.toFixed(set.custom ? 3 : 2)} (${set.squeezing_db.toFixed(1)} dB). ${st.hard.trials.toLocaleString()} trials per decoder, 95% interval.${set.custom ? ' Computed in this page for your custom noise level, with the reference seed.' : ''}`;
   const row = (dec) => {
     const s = st[dec];
     const val = s.failures ? pct(s.rate) : `< ${pct(s.hi)}`;
@@ -399,8 +390,12 @@ function fillSelect(el, items, value) {
   el.value = value;
 }
 
+const dB = (s) => -10 * Math.log10(2 * s * s);
+const findSet = (d, sigma) => DOC.sets.find((s) => s.d === d && s.sigma === sigma);
 function loadSet(resetShot = true) {
-  set = DOC.sets.find((s) => s.d === state.d && s.sigma === state.sigma);
+  if (!findSet(state.d, state.sigma)) state.sigma = 0.5;        // a custom noise level belongs to one distance
+  set = findSet(state.d, state.sigma);
+  fillSelect($('sel-sigma'), DOC.sets.filter((s) => s.d === state.d).map((s) => [s.sigma, `σ = ${s.sigma.toFixed(s.custom ? 3 : 2)}  (${dB(s.sigma).toFixed(1)} dB)${s.custom ? ' · custom' : ''}`]), state.sigma);
   firstShots(set);
   if (resetShot) state.shot = 0;
   fillSelect($('sel-shot'), set.shots.map((s, i) => [i, `${s.live ? 'Live shot' : 'Shot ' + (i + 1)} · seed ${s.seed}${s.differs ? ' · decoders disagree' : ''}`]), state.shot);
@@ -418,6 +413,82 @@ function loadShot() {
   renderStep.ready = true;
   renderStep();
 }
+
+// ------------------------------------------------------------- custom run
+// Any odd distance, any noise level and any seed. A noise level outside the reference table gets
+// its rates computed here first, with the reference seed, so it equals the native run shown under
+// "Reproduce natively".
+const dlg = $('custom');
+const cField = (id) => $('c-' + id);
+function customValues() {
+  const d = +cField('d').value, sigma = Math.round(+cField('sigma').value * 1000) / 1000, seed = +cField('seed').value;
+  if (!DISTANCES.includes(d)) return { error: 'The distance must be an odd number from 3 to 21.' };
+  if (!(sigma >= 0.1 && sigma <= 1)) return { error: 'The noise σ must be between 0.1 and 1.' };
+  if (!Number.isInteger(seed) || seed < 1 || seed > 999999999) return { error: 'The seed must be a whole number from 1 to 999,999,999.' };
+  return { d, sigma, seed, dec: cField('dec').value };
+}
+function customInfo() {
+  const v = customValues(), s = +cField('sigma').value;
+  cField('db').textContent = s > 0 ? `Between 0.1 and 1. This value is ${dB(s).toFixed(1)} dB of squeezing.` : 'Between 0.1 and 1.';
+  cField('error').hidden = true;
+  cField('info').textContent = v.error ? '' : findSet(v.d, v.sigma)
+    ? 'Rates for this distance and noise level are already available.'
+    : `This noise level is not in the reference table, so the page first runs ${(20480).toLocaleString()} trials per decoder to get its error rates. At large distances this can take a while.`;
+}
+function openCustom() {
+  cField('d').value = state.d; cField('sigma').value = state.sigma; cField('dec').value = state.dec;
+  cField('seed').value = shot ? shot.seed : 1;
+  cField('run').disabled = false; cField('run').textContent = 'Run';
+  customInfo();
+  dlg.showModal();
+}
+function applyCustom(v) {
+  const sameBoard = v.d === state.d && v.dec === state.dec;
+  state.d = v.d; state.sigma = v.sigma; state.dec = v.dec;
+  $('sel-d').value = v.d; $('sel-dec').value = v.dec;
+  layout = DOC.codes[v.d];
+  const target = findSet(v.d, v.sigma);
+  firstShots(target);
+  let k = target.shots.findIndex((q) => q.seed === v.seed);
+  if (k < 0) k = target.shots.push(liveShot(engine, v.d, v.sigma, v.seed)) - 1;
+  state.shot = k;
+  if (!sameBoard) { shot = null; renderStep.ready = false; buildBoards(); }
+  loadSet(false);
+  state.playing = true;
+  renderStep();
+  if (applyCustom.then) { applyCustom.then(); applyCustom.then = null; }
+}
+let customJob = null;
+$('custom-form').onsubmit = (e) => {
+  e.preventDefault();
+  const v = customValues();
+  if (v.error) { cField('error').textContent = v.error; cField('error').hidden = false; return; }
+  if (findSet(v.d, v.sigma)) { dlg.close(); applyCustom(v); return; }
+  const job = (customJob = {}), c = { hard: 0, analog: 0, trials: 0 };
+  let block = 0;
+  cField('run').disabled = true;
+  const step = () => {
+    if (customJob !== job) return;                  // cancelled
+    const r = liveTrials(engine, v.d, v.sigma, DOC.stat_seed, block++);
+    c.hard += r.hard; c.analog += r.analog; c.trials += r.trials;
+    cField('run').textContent = `Computing rates… ${block * 10}%`;
+    if (block < 10) { setTimeout(step, 0); return; }
+    DOC.sets.push({ d: v.d, sigma: v.sigma, squeezing_db: dB(v.sigma), shots: [], custom: true,
+      stats: { hard: wilsonStat(c.hard, c.trials), analog: wilsonStat(c.analog, c.trials) } });
+    DOC.sets.sort((a, b) => a.d - b.d || a.sigma - b.sigma);
+    customJob = null;
+    dlg.close();
+    applyCustom(v);
+  };
+  cField('run').textContent = 'Computing rates… 0%';
+  setTimeout(step, 30);
+};
+dlg.addEventListener('close', () => { customJob = null; });
+for (const id of ['d', 'sigma', 'seed']) cField(id).addEventListener('input', customInfo);
+cField('random').onclick = () => { cField('seed').value = 1 + Math.floor(Math.random() * 999999999); };
+cField('cancel').onclick = () => dlg.close();
+dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+$('btn-custom').onclick = openCustom;
 
 function setT(t) { state.t = Math.min(5, Math.max(0, t)); renderStep(); }
 
@@ -448,8 +519,32 @@ function setView(view) {
   canvas.style.visibility = view === '2d' ? 'hidden' : '';
   $('btn-3d').className = view === '3d' ? 'on' : '';
   $('btn-2d').className = view === '2d' ? 'on' : '';
-  $('hint').hidden = view === '2d';
+  $('hint').textContent = view === '2d' ? 'Drag to move · scroll to zoom' : 'Drag to rotate · scroll to zoom';
 }
+
+// Zoom: the buttons and the wheel do the same thing. In 3D the camera moves along its line of
+// sight; in 2D the drawing scales about the middle of the stage and can be dragged.
+function zoomBy(factor) {
+  if (state.view === '2d') {
+    const z = Math.min(8, Math.max(0.5, state.zoom2d * factor)), k = z / state.zoom2d;
+    state.pan2d = z <= 1 ? [0, 0] : [state.pan2d[0] * k, state.pan2d[1] * k];
+    state.zoom2d = z;
+    return;
+  }
+  const offset = camera.position.clone().sub(controls.target);
+  offset.setLength(Math.min(controls.maxDistance, Math.max(controls.minDistance, offset.length() / factor)));
+  camera.position.copy(controls.target).add(offset);
+  moved = true;
+  controls.update();
+}
+$('btn-zoom-in').onclick = () => zoomBy(1.25);
+$('btn-zoom-out').onclick = () => zoomBy(1 / 1.25);
+canvas2d.addEventListener('wheel', (e) => { e.preventDefault(); zoomBy(e.deltaY < 0 ? 1.1 : 1 / 1.1); }, { passive: false });
+let drag2d = null;
+canvas2d.addEventListener('pointerdown', (e) => { drag2d = [e.clientX - state.pan2d[0], e.clientY - state.pan2d[1]]; canvas2d.setPointerCapture(e.pointerId); });
+canvas2d.addEventListener('pointermove', (e) => { if (drag2d) state.pan2d = [e.clientX - drag2d[0], e.clientY - drag2d[1]]; });
+canvas2d.addEventListener('pointerup', () => { drag2d = null; });
+canvas2d.addEventListener('dblclick', () => { state.zoom2d = 1; state.pan2d = [0, 0]; });
 $('btn-3d').onclick = () => setView('3d');
 $('btn-2d').onclick = () => setView('2d');
 
@@ -475,21 +570,37 @@ function openAnalysis() {
   report.hidden = false;
   document.body.classList.add('reporting');
   report.scrollTop = 0;
+  syncScrollButton();
   state.playing = false;
   renderStep();
   $('a-close').onclick = closeAnalysis;
   $('a-pdf').onclick = () => {
     // The browser's print dialog writes the PDF; the page title becomes the suggested file name.
     const title = document.title;
-    document.title = `LiDMaS-analysis_d${set.d}_sigma${set.sigma.toFixed(2)}_shot${state.shot + 1}`;
+    document.title = `LiDMaS-analysis_d${set.d}_sigma${set.sigma.toFixed(set.custom ? 3 : 2)}_shot${state.shot + 1}`;
     window.print();
     document.title = title;
   };
   $('a-close').focus();
 }
+// The round button steps down the report one screen at a time and, at the end, goes back to the top.
+const scrollBtn = $('a-scroll');
+const atEnd = () => report.scrollTop + report.clientHeight >= report.scrollHeight - 24;
+function syncScrollButton() {
+  scrollBtn.hidden = report.scrollHeight <= report.clientHeight + 24;
+  scrollBtn.textContent = atEnd() ? '↑' : '↓';
+  scrollBtn.setAttribute('aria-label', atEnd() ? 'Back to the top' : 'Scroll down');
+  scrollBtn.title = atEnd() ? 'Back to the top' : 'Scroll down';
+}
+scrollBtn.onclick = (e) => {
+  e.stopPropagation();
+  report.scrollTo({ top: atEnd() ? 0 : report.scrollTop + report.clientHeight * 0.85, behavior: 'smooth' });
+};
+report.addEventListener('scroll', syncScrollButton, { passive: true });
+addEventListener('resize', () => { if (!report.hidden) syncScrollButton(); });
+
 function closeAnalysis() { report.hidden = true; document.body.classList.remove('reporting'); }
 $('btn-analysis').onclick = openAnalysis;
-$('btn-analysis2').onclick = openAnalysis;
 report.onclick = (e) => { if (e.target === report) closeAnalysis(); };
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !report.hidden) closeAnalysis(); });
 
@@ -508,6 +619,7 @@ function firstShots(s) {
   const k = s.shots.findIndex((q) => q.differs);
   if (k > 0) s.shots.unshift(...s.shots.splice(k, 1));
 }
+function wilsonStat(failures, trials) { const [lo, hi] = wilson(failures, trials); return { failures, trials, rate: failures / trials, lo, hi }; }
 const live = {};                                    // live trial results per "d|sigma"
 const wilson = (k, n) => {
   const z = 1.959963984540054, p = k / n, den = 1 + (z * z) / n;
@@ -567,7 +679,7 @@ function frame(now) {
     renderStep();
   }
   if (state.view === '2d') {
-    const at = draw2d(canvas2d, { layout, shot, decs: decs(), t: state.t, sqrtPi: DOC.sqrt_pi });
+    const at = draw2d(canvas2d, { layout, shot, decs: decs(), t: state.t, sqrtPi: DOC.sqrt_pi, zoom: state.zoom2d, pan: state.pan2d });
     boards.forEach((b, k) => { b.tag.style.transform = `translate(-50%, -100%) translate(${at[k].x}px, ${at[k].y}px)`; });
   } else {
     if (shot) boards.forEach(apply);
@@ -578,7 +690,6 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-const wilsonStat = (failures, trials) => { const [lo, hi] = wilson(failures, trials); return { failures, trials, rate: failures / trials, lo, hi }; };
 
 Promise.all([fetch('data/rates.json').then((r) => r.json()), loadEngine()]).then(([rates, e]) => {
   engine = e;
@@ -591,13 +702,12 @@ Promise.all([fetch('data/rates.json').then((r) => r.json()), loadEngine()]).then
       stats: { hard: wilsonStat(r.hard, rates.trials), analog: wilsonStat(r.analog, rates.trials) } })),
   };
   fillSelect($('sel-d'), DISTANCES.map((d) => [d, `Planar surface code, d = ${d}`]), state.d);
-  fillSelect($('sel-sigma'), sigmas.map((s) => [s, `σ = ${s.toFixed(2)}  (${db(s).toFixed(1)} dB)`]), state.sigma);
   // Optional deep link: ?d=5&sigma=0.5&dec=hard&seed=7&t=4
   const q = new URLSearchParams(location.search);
   if (DISTANCES.includes(+q.get('d'))) state.d = +q.get('d');
   if (sigmas.includes(+q.get('sigma'))) state.sigma = +q.get('sigma');
   if (['hard', 'analog', 'both'].includes(q.get('dec'))) state.dec = q.get('dec');
-  $('sel-d').value = state.d; $('sel-sigma').value = state.sigma; $('sel-dec').value = state.dec;
+  $('sel-d').value = state.d; $('sel-dec').value = state.dec;
   layout = DOC.codes[state.d];
   resize();
   buildBoards();
@@ -610,10 +720,13 @@ Promise.all([fetch('data/rates.json').then((r) => r.json()), loadEngine()]).then
   loadSet(false);
   if (q.has('t')) setT(+q.get('t'));
   if (q.get('view') === '2d') setView('2d');
+  if (+q.get('zoom') > 0) zoomBy(+q.get('zoom'));
   resize();
   $('loading').remove();
   if (q.has('trials')) startTrials();
-  if (q.has('analysis')) openAnalysis();
+  if (q.has('analysis') && !q.has('go')) openAnalysis();
+  if (q.has('go')) applyCustom.then = () => { if (q.has('t')) setT(+q.get('t')); if (q.has('analysis')) openAnalysis(); };
+  if (q.has('custom')) { openCustom(); if (+q.get('csigma') > 0) { cField('sigma').value = q.get('csigma'); customInfo(); if (q.has('go')) $('custom-form').requestSubmit(); } }
   window.__lidmas = { state, setT, openAnalysis, newLiveShot, startTrials };          // for scripted checks
   requestAnimationFrame(frame);
 }).catch((err) => { $('loading').textContent = 'Could not start the engine: ' + err.message; });
