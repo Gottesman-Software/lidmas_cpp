@@ -142,7 +142,7 @@ body { overflow-x: hidden; }
 .lab-ref { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
 .lab-ref h3 { margin: 0 0 6px; font-size: 13px; }
 .refchart { width: 100%; height: auto; display: block; margin: 4px 0 8px; }
-.refchart .rt { fill: var(--muted); font: 10px var(--mono); } .refchart .ra { fill: var(--muted); font-size: 11px; } .refchart .rl { fill: var(--text); font-size: 11px; }
+.refchart .rt { fill: var(--muted); font: 10px var(--mono); } .refchart .ra { fill: var(--muted); font-size: 11px; } .refchart .rl { fill: var(--text); font-size: 11px; } .refchart .rl-bg { paint-order: stroke; stroke: #111722; stroke-width: 3px; }
 .vrow { display: grid; grid-template-columns: 18px 1fr; gap: 2px 6px; margin-bottom: 10px; }
 .vrow i { font-style: normal; font-weight: 700; } .vrow.ok i { color: var(--ok); } .vrow.bad i { color: var(--bad); } .vrow.wait i { color: var(--muted); }
 .vrow b { font-weight: 600; } .vrow span { grid-column: 2; color: var(--muted); font-size: 12px; }

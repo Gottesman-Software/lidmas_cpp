@@ -55,14 +55,22 @@ function refChart(rows, d0, s0, color, xlabel) {
   for (const t of [1e-4, 1e-3, 1e-2, 1e-1]) out += `<line x1="${left}" x2="${left + pw}" y1="${y(t)}" y2="${y(t)}" stroke="#222b3a"/><text x="${left - 7}" y="${y(t) + 3.5}" text-anchor="end" class="rt">${t * 100} %</text>`;
   for (const v of ss) out += `<text x="${x(v)}" y="${top + ph + 15}" text-anchor="middle" class="rt">${String(+v.toFixed(3)).replace(/^0/, '')}</text>`;
   if (ss.includes(s0)) out += `<rect x="${x(s0) - 9}" y="${top}" width="18" height="${ph}" fill="#fff" opacity=".07"/>`;
+  const labels = [];
   ds.forEach((d, j) => {
     const cur = d === d0, op = cur ? 1 : (0.22 + 0.78 * (j / Math.max(1, ds.length - 1))).toFixed(2);
     const pts = rows.filter((r) => r.d === d && r.k > 0).sort((a, b) => a.s - b.s);
     if (!pts.length) return;
     out += `<path d="${pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.s).toFixed(1)} ${y(p.k / p.n).toFixed(1)}`).join('')}" fill="none" stroke="${color}" stroke-width="${cur ? 3 : 1.5}" opacity="${op}" stroke-linejoin="round"/>`;
     for (const p of pts) out += `<circle cx="${x(p.s)}" cy="${y(p.k / p.n)}" r="${cur ? 3.6 : 2.4}" fill="${color}" opacity="${op}"><title>d = ${d}, ${xlabel} = ${p.s}: ${pct(p.k / p.n)} (${p.k} of ${p.n.toLocaleString()} trials)</title></circle>`;
-    if (j === 0 || j === ds.length - 1 || cur) { const e = pts[0], low = y(e.k / e.n) > top + ph - 16; out += `<text x="${x(e.s) + (low ? 8 : 0)}" y="${y(e.k / e.n) + (low ? 4 : -8)}" text-anchor="${low ? 'start' : 'middle'}" class="rl">d = ${d}</text>`; }
+    if (j === 0 || j === ds.length - 1 || cur) labels.push({ d, first: pts[0], last: pts[pts.length - 1] });
   });
+  // Name the smallest, the largest and the current distance at the end of the lines where they are
+  // furthest apart, and push the names apart where they would still touch.
+  const gap = (k) => { const ys = labels.map((l) => y(l[k].k / l[k].n)).sort((a, b) => a - b); return ys.length > 1 ? Math.min(...ys.slice(1).map((v, i) => v - ys[i])) : 99; };
+  const end = gap('last') > gap('first') ? 'last' : 'first';
+  const placed = labels.map((l) => ({ d: l.d, px: x(l[end].s), py: y(l[end].k / l[end].n) })).sort((a, b) => a.py - b.py);
+  for (let i = 1; i < placed.length; i++) placed[i].py = Math.max(placed[i].py, placed[i - 1].py + 13);
+  for (const l of placed) out += end === 'last' ? `<text x="${l.px + 8}" y="${l.py + 4}" class="rl">d = ${l.d}</text>` : `<text x="${l.px - 8}" y="${l.py + 4}" text-anchor="end" class="rl rl-bg">d = ${l.d}</text>`;
   out += `<text x="${left + pw / 2}" y="${H - 5}" text-anchor="middle" class="ra">${xlabel}</text>`;
   return `<svg viewBox="0 0 ${W} ${H}" class="refchart" role="img" aria-label="Reference logical error rates against noise, one line per code distance">${out}</svg>`;
 }
