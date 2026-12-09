@@ -126,5 +126,48 @@ if (gkp) {
   for (const r of pick(refs.circuit_level.rows)) { n++; if (sum(2, r, refs.circuit_level.shots / 256, r.decoder === 'analog' ? 1 : 0) === `${r.fx} ${r.fz}`) same++; else fail(`reference table: circuit level d=${r.d} sigma_gkp=${r.s} ${r.decoder}`); }
   console.log(`5. ${same}/${n} sampled points of the reference tables are reproduced by this engine`);
 }
+// 6. the decoder comparison (lg_compare): each algorithm's verdict on one shot must be the native
+//    engine's for a run of that one shot, and exact matching must return the shot's own correction.
+if (gkp) {
+  const { liveShot, compareDecoder, ALGOS } = await import('../live.js');
+  const dir = mkdtempSync(join(tmpdir(), 'lg-'));
+  let same = 0, n = 0;
+  for (const d of [3, 5, 7, 9]) for (let seed = 1; seed <= 12; seed++) {
+    const sh = liveShot(E, d, 0.5, seed);
+    for (const dec of ['hard', 'analog']) for (const [algo] of ALGOS) {
+      const out = join(dir, `c_${d}_${seed}_${dec}_${algo}.csv`);
+      execFileSync(gkp, [`--d=${d}`, '--sigma=0.5', `--decoder=${dec}`, `--algo=${algo}`, '--shots=1', `--seed=${seed}`, `--out=${out}`], { stdio: 'pipe' });
+      const rows = readFileSync(out, 'utf8').trim().split('\n'), head = rows[0].split(','), row = rows[1].split(',');
+      const ref = [row[head.indexOf('fail_x')], row[head.indexOf('fail_z')]].join(' ');
+      const r = compareDecoder(E, d, sh, algo, dec === 'analog', 0.5), mine = `${r.x.fail} ${r.z.fail}`;
+      n++;
+      const own = algo !== 'mwpm' || ['x', 'z'].every((s) => r[s].corr.every((v, i) => v === sh[s][dec][i]));
+      if (ref === mine && own) same++; else fail(`decoder comparison d=${d} seed=${seed} ${dec} ${algo}: engine ${ref}, wasm ${mine}${own ? '' : ', correction differs from the shot'}`);
+    }
+  }
+  console.log(`6. ${same}/${n} decoder-comparison verdicts equal the native engine's`);
+}
+
+// 7. the threshold tables (../data/thresholds.json, native runs): a sample is reproduced here.
+{
+  const doc = JSON.parse(readFileSync(new URL('../data/thresholds.json', import.meta.url), 'utf8'));
+  let same = 0, n = 0;
+  for (const t of doc.tables) {
+    const small = Math.min(...t.rows.map((r) => r.d)), analog = t.decoder === 'analog' ? 1 : 0;
+    for (const r of t.rows.filter((q) => q.d === small).filter((_, i) => i % 4 === 0)) {
+      let got;
+      if (t.model === 'code_capacity') got = stats(r.d, r.s, doc.seed, t.shots / 1024, analog).join(' ');
+      else {
+        const model = t.model === 'phenomenological' ? 1 : 2, blocks = t.shots / (model === 1 ? 4096 : 256);
+        let fx = 0, fz = 0;
+        for (let k = 0; k < blocks; k++) { const p = E._lg_run(model, r.d, r.s, r.s, 0, doc.seed, k, analog, 0) >> 3; fx += E.HEAPF64[p]; fz += E.HEAPF64[p + 1]; }
+        got = `${fx} ${fz}`;
+      }
+      n++;
+      if (got === `${r.fx} ${r.fz}`) same++; else fail(`threshold table: ${t.model} ${t.decoder} d=${r.d} s=${r.s}: table ${r.fx} ${r.fz}, wasm ${got}`);
+    }
+  }
+  console.log(`7. ${same}/${n} sampled points of the threshold tables are reproduced by this engine`);
+}
 console.log(bad ? `${bad} check(s) FAILED` : 'all checks passed');
 process.exit(bad ? 1 : 0);

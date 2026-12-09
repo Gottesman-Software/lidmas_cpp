@@ -6,7 +6,9 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildAnalysis, wireTooltips } from './analysis.js';
-import { loadEngine, liveShot, liveTrials, decodeDrawn, ALGOS } from './live.js';
+import { thresholds, thresholdNote, showThreshold } from './threshold.js';
+import { createTour } from './tour.js';
+import { compareDecoder, loadEngine, liveShot, liveTrials, decodeDrawn, ALGOS } from './live.js';
 import { createLab, MODELS, nativeLabCmd, labSetting, wilson } from './lab.js';
 import { DISTANCES, planarLayout } from './layout.js';
 import { draw2d, modeAt } from './view2d.js';
@@ -298,7 +300,7 @@ function renderReproduce() {
 $('btn-copy-shot').onclick = (e) => copyFrom('cmd-shot', e.target);
 $('btn-copy-ref').onclick = (e) => copyFrom('cmd-ref', e.target);
 $('btn-json').onclick = () => {
-  const { x, z, seed } = shot;
+  const { x, z, seed } = cmp ? cmp.base : shot;
   save(`lidmas_shot_d${set.d}_sigma${set.sigma.toFixed(set.custom ? 3 : 2)}_seed${seed}.json`, 'application/json', JSON.stringify({
     engine: DOC.engine, release: ENGINE_RELEASE, code: `planar surface code, d = ${set.d}`, noise_model: 'code_capacity', sigma: set.sigma, seed,
     fields: 'per sector: k = grid points the shift was rounded by (odd = flip), res = residual shift, p = analog flip probability, syn = fired checks, hard / analog = corrected modes, fail_* = logical error',
@@ -336,7 +338,7 @@ function renderOutcomes() {
   const shown = state.t >= 4.5 || !!draw;
   $('outcomes').innerHTML = ['hard', 'analog'].map((dec) => {
     const res = draw && dec === 'analog' ? '<b class="wait">needs measured shifts</b>' : !shown ? '<b class="wait">after the verdict</b>' : failed(dec) ? '<b class="bad">Logical error</b>' : '<b class="ok">Recovered</b>';
-    return `<div class="outcome ${decs().includes(dec) ? 'sel' : ''}"><small>${dec} decoder</small>${res}</div>`;
+    return `<div class="outcome ${decs().includes(dec) ? 'sel' : ''}"><small>${shot.algo && dec === shot.algoDec ? algoName(shot.algo) + ', ' + dec : dec + ' decoder'}</small>${res}</div>`;
   }).join('');
   const two = boards.length > 1;
   for (const b of boards) {
@@ -344,7 +346,7 @@ function renderOutcomes() {
     const res = !shown ? '' : where ? `<b class="bad">Logical ${where} error</b>` : '<b class="ok">Recovered</b>';
     b.tag.hidden = !two;
     b.tag.className = 'tag' + (shown ? (where ? ' bad' : ' ok') : '');
-    b.tag.innerHTML = `<small>MWPM, ${b.dec}</small>${res}`;
+    b.tag.innerHTML = `<small>${shot.algo && b.dec === shot.algoDec ? algoName(shot.algo) : 'MWPM'}, ${b.dec}</small>${res}`;
   }
 }
 
@@ -362,6 +364,7 @@ function renderStats() {
   if (st.analog.failures && st.hard.failures) ratio = `Analog decoding makes ${(st.hard.rate / st.analog.rate).toFixed(1)}× fewer logical errors here.`;
   else if (st.hard.failures) ratio = 'Analog decoding saw no logical error in this run.';
   $('stats').innerHTML = row('hard') + row('analog') + `<div class="ratio">${ratio}</div>`;
+  $('thr-note').innerHTML = decs().map((dec) => (THR['code_capacity|' + dec] ? `MWPM, ${dec}. ${thresholdNote(THR['code_capacity|' + dec])}` : '')).filter(Boolean).join('<br><br>');
 }
 
 function renderStep() {
@@ -423,6 +426,7 @@ function loadSet(resetShot = true) {
 
 function loadShot() {
   shot = set.shots[state.shot];
+  resetCompare();
   state.t = 0;
   state.playing = false;
   buildMarks();
@@ -516,6 +520,7 @@ $('btn-custom').onclick = openCustom;
 let draw = null, geom2d = null;
 function redraw() {
   shot = decodeDrawn(engine, state.d, draw.x, draw.z);
+  resetCompare();
   state.t = 4; state.playing = false;
   buildMarks();
   renderShotPanel();
@@ -603,10 +608,64 @@ function runVerify() {
 }
 $('btn-verify').onclick = runVerify;
 
+// ------------------------------------------------------------- decoder comparison
+// The four algorithms of the engine on the shot on screen: same fired checks, same weights.
+// Picking a row puts that decoder's correction on the board in place of exact matching's.
+const CMP_NAME = { mwpm: 'MWPM', uf: 'Union-find', bp: 'Belief propagation', bpm: 'BP + matching' };
+let cmp = null;                                     // { base, dec, rows: [{ algo, x, z, differ }], shown, busy }
+const cmpDec = () => (draw || state.dec === 'hard' ? 'hard' : 'analog');
+function resetCompare() {
+  if (cmp && cmp.shown && shot && shot.algo) shot = cmp.base;
+  cmp = null;
+  renderCompare();
+}
+function renderCompare() {
+  const box = $('compare'), dec = cmpDec();
+  $('compare-note').textContent = `The same fired checks, decoded by each algorithm in the engine with ${dec} weights${state.dec === 'both' ? ' (the analog board)' : ''}.`;
+  $('btn-compare').disabled = !!(cmp && cmp.busy);
+  $('btn-compare').textContent = cmp && cmp.busy ? 'Decoding…' : cmp ? 'Compare again' : 'Compare the four decoders';
+  if (!cmp) { box.innerHTML = ''; return; }
+  const verdict = (r, s) => (r[s].fail ? '<b class="bad">error</b>' : '<b class="ok">ok</b>');
+  box.innerHTML = `<div class="cmp head"><span>Decoder</span><span>X</span><span>Z</span><span>vs MWPM</span></div>` + cmp.rows.map((r) => `
+    <button class="cmp ${cmp.shown === r.algo || (!cmp.shown && r.algo === 'mwpm') ? 'sel' : ''}" data-algo="${r.algo}" title="Show this decoder's correction on the board">
+      <span>${CMP_NAME[r.algo]}${r.x.nonconv || r.z.nonconv ? ' <small>BP did not converge</small>' : ''}</span><span>${verdict(r, 'x')}</span><span>${verdict(r, 'z')}</span><span>${r.algo === 'mwpm' ? '–' : r.differ ? `${r.differ} mode${r.differ === 1 ? '' : 's'}` : 'same correction'}</span>
+    </button>`).join('') + (cmp.busy ? '' : `<p class="note">${cmp.shown ? `The board shows the correction of ${algoName(cmp.shown).toLowerCase()}.` : 'Click a row to see that decoder’s correction on the board.'} A decoder can choose different modes and still recover, when its correction differs from exact matching’s only by harmless loops.</p>`);
+  box.querySelectorAll('button.cmp').forEach((b) => { b.onclick = () => showCompare(b.dataset.algo === 'mwpm' ? null : b.dataset.algo); });
+}
+function showCompare(algo) {
+  if (!cmp || cmp.busy) return;
+  cmp.shown = algo;
+  const r = algo && cmp.rows.find((q) => q.algo === algo), k = cmp.dec;
+  shot = !r ? cmp.base : { ...cmp.base, algo, algoDec: k, x: { ...cmp.base.x, [k]: r.x.corr, ['fail_' + k]: r.x.fail }, z: { ...cmp.base.z, [k]: r.z.corr, ['fail_' + k]: r.z.fail } };
+  buildMarks();
+  if (state.t < 4) state.t = 4;
+  state.playing = false;
+  renderStep();
+  renderCompare();
+}
+function runCompare(then) {
+  if (cmp && cmp.busy) return;
+  if (cmp && cmp.shown) showCompare(null);
+  const base = shot, dec = cmpDec(), mine = (cmp = { base, dec, rows: [], shown: null, busy: true });
+  renderCompare();
+  const todo = ALGOS.map(([a]) => a);
+  const step = () => {
+    if (cmp !== mine) return;                        // the shot changed meanwhile
+    const algo = todo.shift(), r = compareDecoder(engine, state.d, base, algo, dec === 'analog', set.sigma);
+    const differ = ['x', 'z'].reduce((n, s) => n + r[s].corr.filter((v, i) => v !== base[s][dec][i]).length, 0);
+    mine.rows.push({ algo, ...r, differ });
+    if (!todo.length) mine.busy = false;
+    renderCompare();
+    if (todo.length) setTimeout(step, 0); else if (typeof then === 'function') then();
+  };
+  setTimeout(step, 20);
+}
+$('btn-compare').onclick = () => runCompare();
+
 // ------------------------------------------------------------- noise models
 // Code capacity is played shot by shot. The other two decode a stack of measurement rounds and
 // are run for their statistics (lab.js).
-let lab = null;
+let lab = null, THR = {};                          // THR: fitted thresholds per 'model|decoder' (threshold.js)
 function setNoise(noise, seed = 0) {
   exitDraw();
   state.noise = noise;
@@ -621,12 +680,49 @@ function setNoise(noise, seed = 0) {
 $('sel-noise').onchange = (e) => setNoise(e.target.value);
 $('sel-algo').onchange = (e) => { state.algo = e.target.value; renderLive(); };
 
+// ------------------------------------------------------------- guided tour
+// Each step sets the page up itself, so the tour can be entered at any step and walked both ways.
+let tour = null;
+function tourSteps() {
+  const pick = (id, v) => { const el = $(id); if (String(el.value) !== String(v)) { el.value = v; el.onchange({ target: el }); } };
+  const board = (dec, t) => {                        // code capacity, d = 5, σ = 0.5, at timeline step t
+    if (state.noise !== 'code_capacity') setNoise('code_capacity');
+    exitDraw();
+    pick('sel-d', 5); pick('sel-sigma', 0.5); pick('sel-dec', dec);
+    if (cmp && cmp.shown) showCompare(null);
+    state.playing = false;
+    setT(t);
+  };
+  const th = (dec) => (THR['code_capacity|' + dec] ? THR['code_capacity|' + dec].sth.toFixed(3) : dec === 'hard' ? '0.54' : '0.60');
+  return [
+    { title: 'A code made of light', run: () => board('analog', 1), focus: 'sec-shot',
+      text: 'Each tile is one GKP mode: a mode of light whose position q and momentum p are kept on a grid. Noise shifts every mode a little. The white bead on a tile shows its shift; σ sets how large the shifts are.' },
+    { title: 'Rounding turns shifts into flips', run: () => board('analog', 2),
+      text: 'Reading a mode rounds its shift to the nearest grid point. A shift of more than half a cell is rounded the wrong way and leaves a flip behind: orange for X (a q shift), blue for Z (a p shift). Most modes stay clean.' },
+    { title: 'Checks fire next to flips', run: () => board('analog', 3),
+      text: 'The surface code measures checks, each on up to four neighbouring modes. A check fires when an odd number of its modes flipped. The fired checks are all the decoder gets to see; the flips themselves are hidden from it.' },
+    { title: 'The decoder pairs the checks up', run: () => board('both', 4),
+      text: 'Minimum-weight matching joins the fired checks in pairs, or to the edge, with the lightest set of flips that explains them. The hard decoder counts every mode the same. The analog decoder also knows how close each shift sat to the cell edge, and prefers the modes it trusts least.' },
+    { title: 'Recovered, or a logical error', run: () => board('both', 5), focus: 'sec-shot',
+      text: 'The correction and the real flips together form closed loops, which do nothing, or a chain from one edge of the code to the other, which flips the stored bit: a logical error. The two boards show the same shot under both decoders.' },
+    { title: 'Many shots: the threshold', run: () => board('both', 5), focus: 'sec-rates',
+      text: () => `Repeating this many times gives the logical error rate. Below a noise level called the threshold, larger codes fail less often; above it, more. For this model the fitted threshold is σ = ${th('hard')} with hard decoding and ${th('analog')} with analog. “Analysis” in the top bar plots every distance.` },
+    { title: 'Other decoders, same shot', run: () => { board('analog', 4); if (!cmp) runCompare(); }, focus: 'sec-compare',
+      text: 'The engine has four algorithms: exact matching, union-find, belief propagation, and belief propagation followed by matching. Here all four decode the shot on screen. Click a row to put that decoder’s correction on the board.' },
+    { title: 'When measurements are noisy too', run: () => { if (state.noise !== 'phenomenological') setNoise('phenomenological', 3); lab.setRest(false); lab.replay(); }, focus: 'lab-side',
+      text: 'Real check outcomes can be wrong, so the checks are measured again and again. Each plane is one round; a check lights up when its outcome changes. The decoder now matches through space and time. “Leftover only” shows what remains after the correction, and “Slice” looks inside a tall stack.' },
+    { title: 'Check it yourself', run: () => { board('analog', 5); if (!$('verify').children.length) runVerify(); }, focus: 'sec-verify',
+      text: 'Nothing here is a recording. Every shot runs in this page on the LiDMaS+ C++ engine, and “Verify this code” checks the lattice and the decoder in your browser. “Reproduce natively” gives the command that repeats any shot or rate in the native engine with the same seed.' },
+  ];
+}
+$('btn-tour').onclick = () => { if (!tour) tour = createTour({ rail: document.querySelector('.rail'), steps: tourSteps(), onClose: () => $('btn-tour').classList.remove('on') }); if (tour.step >= 0) tour.close(); else { $('btn-tour').classList.add('on'); tour.start(0); } };
+
 // ------------------------------------------------------------- share link
 // A link that reopens the page on exactly what is on screen.
 function shareLink() {
   const q = new URLSearchParams();
   if (themeName() === 'light') q.set('theme', 'light');
-  if (state.noise !== 'code_capacity') { q.set('noise', state.noise); if (state.noise === 'phenomenological' && lab.view.shot) { q.set('pseed', lab.view.shot.seed); q.set('pt', Math.round(lab.view.t * 100) / 100); } }
+  if (state.noise !== 'code_capacity') { q.set('noise', state.noise); if (state.noise === 'phenomenological' && lab.view.shot) { q.set('pseed', lab.view.shot.seed); q.set('pt', Math.round(lab.view.t * 100) / 100); if (lab.view.rest) q.set('rest', 1); if (lab.sliceAt() !== null) q.set('slice', lab.sliceAt()); } }
   else {
     q.set('d', state.d);
     q.set('dec', draw ? draw.was : state.dec);
@@ -653,6 +749,7 @@ function setT(t) { state.t = Math.min(5, Math.max(0, t)); renderStep(); }
 $('sel-d').onchange = (e) => { exitDraw(false); resetVerify(); state.d = +e.target.value; layout = DOC.codes[state.d]; shot = null; renderStep.ready = false; buildBoards(); loadSet(); };
 $('sel-sigma').onchange = (e) => { state.sigma = +e.target.value; loadSet(); };
 $('sel-dec').onchange = (e) => {
+  resetCompare();
   const before = boards.length;
   state.dec = e.target.value;
   buildBoards(decs().length !== before);
@@ -730,11 +827,17 @@ function placeTags() {
 const report = $('analysis'), reportBody = $('analysis-body');
 wireTooltips(report);
 function openAnalysis() {
+  showCompare(null);                                 // the report describes the exact-matching shot
   boards.forEach(apply);
   composer.render();
   const stepName = STEPS[Math.min(5, Math.ceil(state.t - 1e-9))][0];
   const labRows = lab.results.filter((r) => r.done).map((r) => { const [lo, hi] = wilson(r.fx + r.fz, 2 * r.shots); return { ...r, lo, hi, name: MODELS[r.model].name, setting: labSetting(r) }; });
-  reportBody.innerHTML = buildAnalysis({ DOC, set, shot, shotIndex: state.shot, labRows, snapshot: (state.view === '2d' ? canvas2d : canvas).toDataURL('image/jpeg', 0.9), stepName });
+  const models = {
+    thr: THR, trials: { phenomenological: lab.refTrials('phenomenological'), circuit_level: lab.refTrials('circuit_level') },
+    figures: [['phenomenological', 'hard'], ['circuit_level', 'hard'], ['circuit_level', 'analog']].map(([m, dec]) => ({ m, dec, name: MODELS[m].name, svg: lab.refFigure(m, dec) })).filter((f) => f.svg),
+    rounds: state.noise === 'phenomenological' && lab.shot() ? { shot: lab.shot(), chains: lab.chains(), image: lab.snapshot() } : null,
+  };
+  reportBody.innerHTML = buildAnalysis({ DOC, set, shot, shotIndex: state.shot, labRows, models, snapshot: (state.view === '2d' ? canvas2d : canvas).toDataURL('image/jpeg', 0.9), stepName });
   report.hidden = false;
   document.body.classList.add('reporting');
   report.scrollTop = 0;
@@ -858,7 +961,8 @@ function frame(now) {
 }
 
 
-Promise.all([fetch('data/rates.json').then((r) => r.json()), loadEngine(), fetch('data/rates_models.json').then((r) => (r.ok ? r.json() : null)).catch(() => null)]).then(([rates, e, modelRefs]) => {
+Promise.all([fetch('data/rates.json').then((r) => r.json()), loadEngine(), fetch('data/rates_models.json').then((r) => (r.ok ? r.json() : null)).catch(() => null), fetch('data/thresholds.json').then((r) => (r.ok ? r.json() : null)).catch(() => null)]).then(([rates, e, modelRefs, thrDoc]) => {
+  THR = thrDoc ? thresholds(thrDoc) : {};
   engine = e;
   const sigmas = [...new Set(rates.rows.map((r) => r.sigma))].sort((a, b) => a - b);
   const db = (s) => -10 * Math.log10(2 * s * s);
@@ -890,20 +994,22 @@ Promise.all([fetch('data/rates.json').then((r) => r.json()), loadEngine(), fetch
   if (+q.get('zoom') > 0) zoomBy(+q.get('zoom'));
   resize();
   $('loading').remove();
-  lab = createLab({ engine, distances: DISTANCES, root: $('lab'), side: $('lab-side'), layoutOf: (d) => DOC.codes[d], refs: modelRefs });
+  lab = createLab({ engine, distances: DISTANCES, root: $('lab'), side: $('lab-side'), layoutOf: (d) => DOC.codes[d], refs: modelRefs, thr: THR });
   fillSelect($('sel-algo'), ALGOS, state.algo);
   if (ALGOS.some(([k]) => k === q.get('algo'))) { state.algo = q.get('algo'); $('sel-algo').value = state.algo; renderLive(); }
-  if (MODELS[q.get('noise')]) { setNoise(q.get('noise'), +q.get('pseed') || 0); if (q.has('pt')) lab.setT(+q.get('pt')); if (q.has('labrun')) lab.run(); }
+  if (MODELS[q.get('noise')]) { setNoise(q.get('noise'), +q.get('pseed') || 0); if (q.has('pt')) lab.setT(+q.get('pt')); if (q.has('rest')) lab.setRest(true); if (q.has('slice')) lab.setSlice(Math.max(0, Math.floor(+q.get('slice')))); if (q.has('labrun')) lab.run(); }
   if (q.has('verify')) runVerify();
   if (q.has('draw')) {                               // ?draw=x:3,7;z:12  (mode indices), for scripted checks and shared links
     enterDraw();
     for (const part of q.get('draw').split(';')) { const [s, list] = part.split(':'); if (draw[s] && list) list.split(',').forEach((i) => { if (+i >= 0 && +i < draw[s].length) draw[s][+i] = 1; }); }
     redraw();
   }
+  if (q.has('tour')) { $('btn-tour').click(); if (+q.get('tour') > 1) tour.start(Math.floor(+q.get('tour')) - 1); }
   if (q.has('trials')) startTrials();
+  if (q.has('compare')) runCompare(() => { if (ALGOS.some(([k]) => k === q.get('compare'))) showCompare(q.get('compare')); });
   if (q.has('analysis') && !q.has('go')) openAnalysis();
   if (q.has('go')) applyCustom.then = () => { if (q.has('t')) setT(+q.get('t')); if (q.has('analysis')) openAnalysis(); };
   if (q.has('custom')) { openCustom(); if (+q.get('seed') >= 1) cField('seed').value = Math.floor(+q.get('seed')); if (+q.get('csigma') > 0) { cField('sigma').value = q.get('csigma'); customInfo(); if (q.has('go')) $('custom-form').requestSubmit(); } }
-  window.__lidmas = { state, setT, openAnalysis, newLiveShot, startTrials, shareLink };          // for scripted checks
+  window.__lidmas = { state, setT, openAnalysis, newLiveShot, startTrials, shareLink, runCompare, showCompare, compare: () => cmp };          // for scripted checks
   requestAnimationFrame(frame);
 }).catch((err) => { $('loading').textContent = 'Could not start the engine: ' + err.message; });

@@ -44,6 +44,21 @@ that address. three.js is loaded from jsDelivr.
 - **Light and dark themes**: the moon/sun button in the top bar; the choice is remembered in the
   browser and `?theme=light` opens the light one. Page colours are CSS tokens in `style.css`, canvas
   colours are in `theme.js`.
+- **Thresholds** (`threshold.js`): a finite-size scaling fit, p = A + B x + C x² with
+  x = (σ − σ_th) d^(1/ν), to fine native tables around each crossing (`data/thresholds.json`, built
+  by `data/make_thresholds.py`; the commands are in that file). The page shows σ_th with its
+  statistical error, χ²/dof, and the value without the smallest distances. Code capacity:
+  0.5435 (hard), 0.6025 (analog); phenomenological: 0.4073. The circuit-level fits are rougher.
+- **Compare decoders on this shot**: exact matching, union-find, belief propagation and
+  BP + matching decode the shot on screen (`lg_compare` in the engine); a row puts that decoder's
+  correction on the board. `?compare=uf` runs it and shows union-find.
+- **Rounds view tools**: “Leftover only” draws what remains when the correction is added to the
+  real errors, split into harmless loops and chains across the code (`chains.js`); “Slice” shows
+  three rounds at a time. Links: `&rest=1`, `&slice=10`.
+- **Tour** (`tour.js`, steps in `app.js`): nine steps from one GKP mode to the threshold;
+  `?tour` opens it, `?tour=6` opens it at step 6.
+- **Analysis report**: also covers the other two noise models (reference charts, thresholds, the
+  rounds view of the phenomenological shot on screen, and the session's runs).
 - **Verify this code** (`verify.js`): computes the code parameters, checks that the stabilizers
   commute and the logical operators are valid, finds the distance exactly by a shortest-odd-cycle
   search, and has the decoder correct every error of weight up to (d - 1) / 2.

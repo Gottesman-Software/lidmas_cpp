@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { theme } from './theme.js';
+import { leftover } from './chains.js';
 
 const BASE = { x: 0xff6a1a, z: 0x2f7dff, bad: 0xff3048 };
 const UP = new THREE.Vector3(0, 1, 0);
@@ -21,8 +22,9 @@ export function createStack(canvas) {
   sun.position.set(-5, 14, 8);
   scene.add(sun);
 
-  let root = null, layers = [], match = null, hidden = [], state = null, drawn = null;
-  const show = { x: true, z: true, errors: true };
+  let root = null, layers = [], matchL = [], restL = [], hidden = [], events = [], state = null, drawn = null;
+  const show = { x: true, z: true, errors: true, leftover: false };
+  const slice = { on: false, at: 0 };                // show only the rounds next to `at`
 
   function dispose() {
     if (!root) return;
@@ -64,6 +66,7 @@ export function createStack(canvas) {
     const box = new THREE.BoxGeometry(1, 1, 1), ball = new THREE.SphereGeometry(1, 16, 12), cyl = new THREE.CylinderGeometry(1, 1, 1, 10), disc = new THREE.CylinderGeometry(1, 1, 0.06, 20);
     layers = [];
     hidden = [];
+    events = [];
     for (let l = 0; l < L; l++) {
       const g = new THREE.Group();
       root.add(g);
@@ -75,7 +78,8 @@ export function createStack(canvas) {
         const S = shot[s];
         // quiet checks (small, dim) and detection events (bright)
         inst(g, box, new THREE.MeshBasicMaterial({ color: COL[s + 'Idle'] }), checks[s].filter((_, k) => !S.det[l][k]).map((c) => new THREE.Matrix4().compose(P(c.g, l), new THREE.Quaternion(), new THREE.Vector3(0.34, 0.05, 0.34))), s);
-        inst(g, ball, new THREE.MeshBasicMaterial({ color: COL[s] }), checks[s].filter((_, k) => S.det[l][k]).map((c) => at(P(c.g, l), 0.3)), s);
+        const ev = inst(g, ball, new THREE.MeshBasicMaterial({ color: COL[s] }), checks[s].filter((_, k) => S.det[l][k]).map((c) => at(P(c.g, l), 0.3)), s);
+        if (ev) events.push(ev);
         // what really happened (hidden from the decoder): data flips, and wrong outcomes
         const off = s === 'x' ? -0.2 : 0.2;
         const f = inst(g, disc, new THREE.MeshBasicMaterial({ color: COL[s], transparent: true, opacity: 0.55 }), layout.data.map((d, q) => (S.flip[l][q] ? at(P([d[0] + off, d[1]], l, 0.02), 0.22) : null)).filter(Boolean), s);
@@ -86,18 +90,36 @@ export function createStack(canvas) {
         }
       }
     }
-    // the matching: data edges inside a round, time edges between rounds
-    match = new THREE.Group();
-    root.add(match);
+    // the matching, round by round: data edges inside a round, time edges up to the next round
+    const matchRoot = new THREE.Group(), restRoot = new THREE.Group();
+    root.add(matchRoot, restRoot);
+    matchL = []; restL = [];
+    const chains = {};
+    for (let l = 0; l < L; l++) { matchL.push(new THREE.Group()); restL.push(new THREE.Group()); matchRoot.add(matchL[l]); restRoot.add(restL[l]); }
     for (const s of ['x', 'z']) {
-      const S = shot[s], mats = [];
+      const S = shot[s], rest = (chains[s] = leftover(layout, shot, s));
+      const path = new THREE.MeshStandardMaterial({ color: S.fail ? COL.bad : COL[s + 'Path'], emissive: S.fail ? COL.bad : COL[s + 'Path'], emissiveIntensity: 0.35, roughness: 0.5 });
+      // what is left after the correction: harmless pieces faint, pieces that cross the code red
+      const loop = new THREE.MeshBasicMaterial({ color: COL[s + 'Path'], transparent: true, opacity: 0.8 }), cross = new THREE.MeshStandardMaterial({ color: COL.bad, emissive: COL.bad, emissiveIntensity: 0.35, roughness: 0.5 });
       for (let l = 0; l < L; l++) {
-        layout.data.forEach((_, q) => { if (S.cdat[l][q]) { const [a, b] = ends(s, q); mats.push(rod(P(a, l), P(b, l), 0.085)); } });
-        if (l < shot.rounds) checks[s].forEach((c, k) => { if (S.cmeas[l][k]) mats.push(rod(P(c.g, l), P(c.g, l + 1), 0.085)); });
+        const mats = [], kept = [[], [], []];
+        layout.data.forEach((_, q) => {
+          if (!S.cdat[l][q] && !rest.dat[l][q]) return;
+          const [a, b] = ends(s, q);
+          if (S.cdat[l][q]) mats.push(rod(P(a, l), P(b, l), 0.085));
+          if (rest.dat[l][q]) kept[rest.dat[l][q]].push(rod(P(a, l), P(b, l), rest.dat[l][q] === 2 ? 0.11 : 0.06));
+        });
+        if (l < shot.rounds) checks[s].forEach((c, k) => {
+          if (S.cmeas[l][k]) mats.push(rod(P(c.g, l), P(c.g, l + 1), 0.085));
+          if (rest.meas[l][k]) kept[rest.meas[l][k]].push(rod(P(c.g, l), P(c.g, l + 1), rest.meas[l][k] === 2 ? 0.11 : 0.06));
+        });
+        inst(matchL[l], cyl, path, mats, s);
+        inst(restL[l], cyl, loop, kept[1], s);
+        inst(restL[l], cyl, cross, kept[2], s);
       }
-      inst(match, cyl, new THREE.MeshStandardMaterial({ color: S.fail ? COL.bad : COL[s + 'Path'], emissive: S.fail ? COL.bad : COL[s + 'Path'], emissiveIntensity: 0.35, roughness: 0.5 }), mats, s);
     }
-    state = { H, N, L, shot };
+    slice.at = Math.min(slice.at, L - 1);
+    state = { H, N, L, shot, chains };
     const top = (L - 1) * H, reach = Math.max(N, top);
     controls.target.set(0, top / 2, 0);
     const k = 1.9 * Math.max(1, 0.75 / Math.max(0.3, canvas.clientWidth / Math.max(1, canvas.clientHeight)));   // further back in a narrow pane
@@ -118,9 +140,13 @@ export function createStack(canvas) {
       camera.updateProjectionMatrix();
     }
     if (!state || !w || !h) return;
-    layers.forEach((g, l) => { g.visible = t > l - 0.001; });
-    match.visible = t >= state.L;
-    root.traverse((o) => { if (o.userData.tag) o.visible = show[o.userData.tag] && (!hidden.includes(o) || show.errors); });
+    const decoded = slice.on || t >= state.L;
+    layers.forEach((g, l) => {
+      g.visible = slice.on ? Math.abs(l - slice.at) <= 1 : t > l - 0.001;
+      matchL[l].visible = g.visible && decoded && !show.leftover;
+      restL[l].visible = g.visible && decoded && show.leftover;
+    });
+    root.traverse((o) => { if (o.userData.tag) o.visible = show[o.userData.tag] && (!hidden.includes(o) || (show.errors && !show.leftover)) && !(show.leftover && events.includes(o)); });
     controls.update();
     renderer.render(scene, camera);
   }
@@ -130,6 +156,8 @@ export function createStack(canvas) {
     // redraw in the colours of the current theme, keeping the camera where the reader left it
     retheme() { if (!drawn) { scene.background.set(theme().stack.bg); return; } const p = camera.position.clone(), q = controls.target.clone(); build(drawn.layout, drawn.shot); camera.position.copy(p); controls.target.copy(q); controls.update(); },
     setShow(k, v) { show[k] = v; },
+    setSlice(on, at) { slice.on = on; if (at !== undefined) slice.at = at; },
+    chains: () => (state ? state.chains : null),
     zoom(f) { const o = camera.position.clone().sub(controls.target); o.setLength(Math.min(controls.maxDistance, Math.max(controls.minDistance, o.length() / f))); camera.position.copy(controls.target).add(o); },
     snapshot(t) { render(t); return canvas.toDataURL('image/jpeg', 0.9); },
   };
