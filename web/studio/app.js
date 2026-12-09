@@ -1,0 +1,619 @@
+// LiDMaS+ live decoder: plays shots sampled and decoded in the browser by the LiDMaS+ engine.
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { buildAnalysis, wireTooltips } from './analysis.js';
+import { loadEngine, liveShot, liveTrials } from './live.js';
+import { DISTANCES, planarLayout } from './layout.js';
+import { draw2d } from './view2d.js';
+
+const $ = (id) => document.getElementById(id);
+const ENGINE_RELEASE = '1.3.0';                      // the LiDMaS+ release the engine was compiled from
+$('engine-version').textContent = ENGINE_RELEASE;
+const COL = { x: 0xff6a1a, z: 0x2f7dff, glow: 0xffe9a8, bad: 0xff3048 };
+const CELL = 0.74;
+const STEPS = [
+  ['Encoded', 'Every grey tile is one optical mode holding a GKP qubit. Press Play to send one shot of noise through the code.'],
+  ['Noise', 'Each mode is displaced by a random Gaussian shift in position q and momentum p. The bead shows where the shift lands.'],
+  ['GKP rounding', 'Each mode is moved back to the nearest grid point. A shift of more than half a cell comes back one point off: a flip.'],
+  ['Syndrome', 'The checks are measured. A check next to an odd number of flips fires. The flips themselves are hidden from the decoder.'],
+  ['Decoding', ''],
+  ['Verdict', ''],
+];
+
+// ------------------------------------------------------------------------------- state
+let DOC, set, shot, layout;
+const state = { d: 5, sigma: 0.5, dec: 'analog', shot: 0, t: 0, playing: false, view: '3d' };
+
+// ------------------------------------------------------------------------------- three
+const canvas = $('view');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x070a0f);
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 900);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI * 0.47;
+let moved = false;                                  // the user has taken the camera
+controls.addEventListener('start', () => { moved = true; });
+scene.add(new THREE.HemisphereLight(0xbfd0ff, 0x101319, 0.9));
+const key = new THREE.DirectionalLight(0xffffff, 2.2);
+key.position.set(-6, 12, 9);
+scene.add(key);
+const rim = new THREE.DirectionalLight(0x8fb4ff, 1.1);
+rim.position.set(9, 6, -10);
+scene.add(rim);
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.55, 0.6, 0.82);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w || !h) return;
+  renderer.setSize(w, h, false);
+  composer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.fov = w < h ? Math.min(75, 38 * (h / w) * 0.9) : 38;   // keep the whole code in view on tall screens
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(() => { resize(); if (boards.length) placeBoards(!moved); }).observe(canvas);
+
+const G = { box: new THREE.BoxGeometry(1, 1, 1), sph: new THREE.SphereGeometry(1, 32, 16), cyl: new THREE.CylinderGeometry(1, 1, 1, 20) };
+const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.4, metalness: 0.1, ...o });
+const lit = (color, k = 1) => new THREE.MeshStandardMaterial({ color: 0x000000, emissive: color, emissiveIntensity: k });
+const MAT = {
+  slab: std(0x161c27, { roughness: 0.45, metalness: 0.3 }),
+  line: std(0x6c7789, { roughness: 0.6 }),
+  tile: std(0x3a4454, { roughness: 0.25, metalness: 0.3 }),
+  plate: { x: std(0x6b3214, { roughness: 0.5 }), z: std(0x16337a, { roughness: 0.5 }) },
+  bead: lit(0xffffff, 1.6),
+  flip: { x: lit(COL.x, 1.5), z: lit(COL.z, 1.9) },
+  bad: lit(COL.bad, 2.2),
+  tube: { x: lit(COL.x, 2.0), z: lit(COL.z, 2.5) },
+};
+
+// One board per decoder on show: one normally, two (hard, analog) in the side-by-side view.
+let boards = [], C = 0, N = 0, vertical = false;
+const P = (g, y = 0) => new THREE.Vector3(g[0] - C, y, g[1] - C);
+const decs = () => (state.dec === 'both' ? ['hard', 'analog'] : [state.dec]);
+const CHECKS = (s) => (s === 'x' ? layout.z_checks : layout.x_checks);
+const PLATE = { x: 0x6b3214, z: 0x16337a };
+
+const dummy = new THREE.Object3D();
+function instanced(group, geo, mat, items) {              // items: [position, [sx, sy, sz]]
+  const mesh = new THREE.InstancedMesh(geo, mat, items.length);
+  items.forEach(([pos, scale], i) => {
+    dummy.position.copy(pos);
+    dummy.scale.set(...scale);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(i, dummy.matrix);
+  });
+  mesh.frustumCulled = false;
+  group.add(mesh);
+  return mesh;
+}
+
+// The static parts of a board (slab, tiles, cell marks, idle checks) are instanced, so that
+// d = 21 (841 modes per board) stays smooth. What a shot lights up is built per shot.
+function buildBoard(dec) {
+  const group = new THREE.Group();
+  scene.add(group);
+  const slab = new THREE.Mesh(G.box, MAT.slab);
+  slab.position.set(0, -0.17, 0);
+  slab.scale.set(N + 1.3, 0.22, N + 1.3);
+  group.add(slab);
+  instanced(group, G.box, MAT.tile, layout.data.map((g) => [P(g, 0), [CELL, 0.1, CELL]]));
+  instanced(group, G.box, MAT.line, layout.data.flatMap((g) => [[P(g, 0.052), [CELL * 0.9, 0.004, 0.012]], [P(g, 0.052), [0.012, 0.004, CELL * 0.9]]]));
+  const beads = instanced(group, G.sph, MAT.bead, layout.data.map((g) => [P(g, 0.09), [0.05, 0.05, 0.05]]));
+  // Z checks detect X flips (sector x); X checks detect Z flips (sector z).
+  for (const s of ['x', 'z']) instanced(group, G.box, MAT.plate[s], CHECKS(s).map((c) => [P(c.g, 0), [0.5, 0.06, 0.5]]));
+  const tag = document.createElement('div');
+  tag.className = 'tag';
+  canvas.parentElement.appendChild(tag);
+  return { dec, group, beads, marks: null, tag };
+}
+
+function buildBoards(refit = true) {
+  boards.forEach((b) => { clearMarks(b); scene.remove(b.group); b.tag.remove(); b.group.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); });
+  N = 2 * state.d - 1;
+  C = (N - 1) / 2;
+  boards = decs().map(buildBoard);
+  placeBoards(refit);
+}
+
+// Two boards sit left and right on a wide stage, back and front on a tall one.
+function placeBoards(refit) {
+  const two = boards.length > 1;
+  const tall = two && canvas.clientWidth < canvas.clientHeight;
+  if (!refit && tall === vertical) return;
+  moved = false;
+  vertical = tall;
+  const step = N + (tall ? 4.2 : 2.6);
+  boards.forEach((b, k) => {
+    const off = two ? (k - 0.5) * step : 0;
+    b.group.position.set(vertical ? 0 : off, 0, vertical ? off : 0);
+  });
+  const r = N * 1.12;
+  if (!two) {
+    controls.target.set(0, 0, N * 0.1);
+    camera.position.set(-r * 0.55, r * 1.1, r * 1.2 + N * 0.1);
+  } else if (!vertical) {
+    const aspect = Math.max(1, canvas.clientWidth / Math.max(1, canvas.clientHeight));
+    const half = Math.atan(Math.tan((38 * Math.PI) / 360) * aspect);
+    const dist = Math.max(r * 1.9, ((step + N + 1.3) / 2 / Math.tan(half)) * 1.5);
+    controls.target.set(0, 0, N * 0.12);
+    camera.position.set(0, dist * 0.66, dist * 0.75 + N * 0.12);
+  } else {
+    controls.target.set(0, 0, N * 0.25);
+    camera.position.set(0, r * 3.1, r * 2.2);
+  }
+  controls.minDistance = N * 0.6;
+  controls.maxDistance = N * (two ? 7 : 4);
+  controls.update();
+  if (renderStep.ready) renderStep();
+}
+
+function clearMarks(b) {
+  if (!b.marks) return;
+  b.marks.group.traverse((o) => { if (o.isMesh && o.userData.own) o.material.dispose(); });
+  b.group.remove(b.marks.group);
+  b.marks = null;
+}
+
+// Everything one shot lights up on a board: glowing tiles, flips, fired checks, and the
+// correction. A correction on a data mode joins the two checks of the detecting type that share
+// it; on a boundary there is only one and the chain runs off the edge of the code.
+function buildMarks() {
+  const up = new THREE.Vector3(0, 1, 0);
+  const odd = (k) => Math.abs(k) % 2;
+  const touching = { x: layout.data.map(() => []), z: layout.data.map(() => []) };
+  for (const s of ['x', 'z']) CHECKS(s).forEach((c) => c.support.forEach((q) => touching[s][q].push(c)));
+  for (const b of boards) {
+    clearMarks(b);
+    const group = new THREE.Group();
+    b.group.add(group);
+    const add = (geo, mat, pos, scale, own = true) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.copy(pos);
+      if (scale) m.scale.set(...scale);
+      m.userData.own = own;
+      group.add(m);
+      return m;
+    };
+    const marks = (b.marks = { group, glow: [], flips: [], checks: [], tubes: [] });
+    layout.data.forEach((g, i) => {
+      // Flip probability the analog decoder assigns to this mode; only clearly doubtful modes glow.
+      const doubt = b.dec === 'analog' ? clamp01((2 * Math.max(shot.x.p[i], shot.z.p[i]) - 0.3) / 0.7) : 0;
+      if (doubt > 0) marks.glow.push({ doubt, m: add(G.box, std(0x3a4454, { roughness: 0.25, metalness: 0.3, emissive: COL.glow, emissiveIntensity: 0 }), P(g, 0.001), [CELL * 1.002, 0.1, CELL * 1.002]) });
+      const both = ['x', 'z'].every((s) => odd(shot[s].k[i]) || shot[s][b.dec][i]);
+      for (const s of ['x', 'z']) {
+        const flip = odd(shot[s].k[i]), left = flip ^ shot[s][b.dec][i];   // left: still wrong after the correction
+        if (!flip && !left) continue;
+        const pos = P(g, 0.42);
+        pos.x += both ? (s === 'x' ? -0.13 : 0.13) : 0;
+        marks.flips.push({ s, flip, left, m: add(G.sph, MAT.flip[s].clone(), pos, [0, 0, 0]) });
+      }
+    });
+    for (const [s, y] of [['x', 0.24], ['z', 0.30]]) {
+      CHECKS(s).forEach((c, n) => {
+        if (!shot[s].syn[n]) return;
+        const plate = add(G.box, std(PLATE[s], { roughness: 0.5, emissive: COL[s], emissiveIntensity: 0 }), P(c.g, 0), [0.502, 0.06, 0.502]);
+        const beam = add(G.cyl, new THREE.MeshBasicMaterial({ color: COL[s], transparent: true, opacity: 0, depthWrite: false }), P(c.g, 0), [0.04, 0.001, 0.04]);
+        marks.checks.push({ plate, beam });
+      });
+      shot[s][b.dec].forEach((on, i) => {
+        if (!on) return;
+        const here = P(layout.data[i], y);
+        const ends = touching[s][i].map((c) => P(c.g, y));
+        if (ends.length === 1) ends.push(here.clone().multiplyScalar(2).sub(ends[0]));
+        const v = ends[1].clone().sub(ends[0]);
+        const m = add(G.cyl, MAT.tube[s], ends[0].clone().addScaledVector(v, 0.5), null, false);
+        m.quaternion.setFromUnitVectors(up, v.clone().normalize());
+        m.userData.len = v.length();
+        marks.tubes.push(m);
+      });
+    }
+  }
+}
+
+// --------------------------------------------------------------------------- animation
+const clamp01 = (v) => Math.min(1, Math.max(0, v));
+const ease = (v) => { v = clamp01(v); return v * v * (3 - 2 * v); };
+const lerp = (a, b, k) => a + (b - a) * k;
+
+function apply({ dec, beads, marks }) {
+  if (!marks) return;
+  const t = state.t;
+  const e = [0, 1, 2, 3, 4].map((k) => ease(t - k));
+  const scale = CELL / DOC.sqrt_pi, sp = DOC.sqrt_pi;
+  const pulse = 0.75 + 0.25 * Math.sin(performance.now() / 180);
+  dummy.scale.setScalar(0.05);
+  layout.data.forEach((g, i) => {
+    const q = lerp(lerp(0, shot.x.k[i] * sp + shot.x.res[i], e[0]), shot.x.res[i], e[1]) * scale;
+    const p = lerp(lerp(0, shot.z.k[i] * sp + shot.z.res[i], e[0]), shot.z.res[i], e[1]) * scale;
+    dummy.position.set(g[0] - C + q, 0.09, g[1] - C + p);
+    dummy.updateMatrix();
+    beads.setMatrixAt(i, dummy.matrix);
+  });
+  beads.instanceMatrix.needsUpdate = true;
+  for (const f of marks.flips) {
+    f.m.scale.setScalar(lerp(f.flip * e[1], f.left, e[4]) * 0.16);
+    const failed = shot[f.s]['fail_' + dec] && f.left && e[4] > 0.5;
+    f.m.material.emissive.setHex(failed ? COL.bad : COL[f.s]);
+    f.m.material.emissiveIntensity = failed ? 2.4 * pulse : (f.s === 'x' ? 1.5 : 1.9);
+  }
+  for (const g of marks.glow) g.m.material.emissiveIntensity = g.doubt * 0.85 * e[3] * (1 - 0.6 * e[4]);
+  const on = e[2] * (1 - e[4]);                       // the correction clears every defect
+  for (const c of marks.checks) {
+    c.plate.material.emissiveIntensity = on * 2.2;
+    c.plate.position.y = on * 0.05;
+    c.plate.scale.y = 0.06 + on * 0.1;
+    c.beam.scale.y = Math.max(0.001, on * 1.8);
+    c.beam.position.y = on * 0.9;
+    c.beam.material.opacity = on * 0.55;
+  }
+  for (const m of marks.tubes) {
+    m.scale.set(0.035, Math.max(0.001, m.userData.len * e[3]), 0.035);
+    m.visible = e[3] > 0.001;
+  }
+}
+
+// -------------------------------------------------------------------------------- UI
+const pct = (v) => (v >= 0.1 ? (100 * v).toFixed(1) : v >= 0.01 ? (100 * v).toFixed(2) : (100 * v).toPrecision(2)) + ' %';
+const count = (a) => a.reduce((n, v) => n + (Math.abs(v) % 2), 0);
+const failed = (dec) => shot.x['fail_' + dec] || shot.z['fail_' + dec];
+
+// ---------------------------------------------------------------- reproduce and download
+// The native engine draws the same samples for the same seed: one shot is the first shot of a
+// run, and a block of trials is the same run with more shots (1024 shots per sector per block).
+const nativeCmd = (d, sigma, shots, seed, dec) => `lidmas_gkp --d=${d} --sigma=${sigma} --shots=${shots} --decoder=${dec} --seed=${seed} --out=run.csv`;
+const bothDecs = (make) => decs().map(make).join('\n');
+function save(name, type, text) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function copyFrom(id, btn) {
+  const done = (ok) => { const t = btn.textContent; btn.textContent = ok ? 'Copied' : 'Select and copy'; setTimeout(() => { btn.textContent = t; }, 1400); };
+  navigator.clipboard.writeText($(id).textContent).then(() => done(true), () => done(false));
+}
+function renderReproduce() {
+  $('cmd-shot').textContent = bothDecs((dec) => nativeCmd(set.d, set.sigma, 1, shot.seed, dec));
+  $('cmd-ref').textContent = bothDecs((dec) => nativeCmd(set.d, set.sigma, set.stats.hard.trials / 2, DOC.stat_seed, dec));
+}
+$('btn-copy-shot').onclick = (e) => copyFrom('cmd-shot', e.target);
+$('btn-copy-ref').onclick = (e) => copyFrom('cmd-ref', e.target);
+$('btn-json').onclick = () => {
+  const { x, z, seed } = shot;
+  save(`lidmas_shot_d${set.d}_sigma${set.sigma.toFixed(2)}_seed${seed}.json`, 'application/json', JSON.stringify({
+    engine: DOC.engine, release: ENGINE_RELEASE, code: `planar surface code, d = ${set.d}`, noise_model: 'code_capacity', sigma: set.sigma, seed,
+    fields: 'per sector: k = grid points the shift was rounded by (odd = flip), res = residual shift, p = analog flip probability, syn = fired checks, hard / analog = corrected modes, fail_* = logical error',
+    x_sector: x, z_sector: z,
+  }));
+};
+$('btn-csv').onclick = () => {
+  const rows = ['source,d,sigma,decoder,shots_per_sector,trials,seed,failures,rate,ci95_lo,ci95_hi'];
+  const line = (src, q, dec, st, seed) => rows.push([src, q.d, q.sigma, dec, st.trials / 2, st.trials, seed, st.failures, st.rate, st.lo, st.hi].join(','));
+  for (const q of DOC.sets) for (const dec of ['hard', 'analog']) line('reference', q, dec, q.stats[dec], DOC.stat_seed);
+  for (const [key, r] of Object.entries(live)) {
+    if (!r.done) continue;
+    const [d, sigma] = key.split('|').map(Number);
+    for (const dec of ['hard', 'analog']) { const [lo, hi] = wilson(r[dec], r.trials); line('live', { d, sigma }, dec, { trials: r.trials, failures: r[dec], rate: r[dec] / r.trials, lo, hi }, r.seed); }
+  }
+  save('lidmas_rates.csv', 'text/csv', rows.join('\n') + '\n');
+};
+
+function renderShotPanel() {
+  const rows = [
+    ['X flips (q shifts)', count(shot.x.k)], ['Z flips (p shifts)', count(shot.z.k)],
+    ['Z checks fired', count(shot.x.syn)], ['X checks fired', count(shot.z.syn)],
+    ['Modes', layout.data.length], ['Seed', shot.seed],
+  ];
+  $('shot-kv').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+  renderReproduce();
+}
+
+function renderOutcomes() {
+  const shown = state.t >= 4.5;
+  $('outcomes').innerHTML = ['hard', 'analog'].map((dec) => {
+    const res = !shown ? '<b class="wait">after the verdict</b>' : failed(dec) ? '<b class="bad">Logical error</b>' : '<b class="ok">Recovered</b>';
+    return `<div class="outcome ${decs().includes(dec) ? 'sel' : ''}"><small>${dec} decoder</small>${res}</div>`;
+  }).join('');
+  $('btn-analysis2').hidden = !shown;
+  const v = $('verdict');
+  const two = boards.length > 1;
+  v.hidden = !shown || two;
+  if (shown && !two) {
+    const bad = failed(state.dec);
+    const where = [shot.x['fail_' + state.dec] && 'X', shot.z['fail_' + state.dec] && 'Z'].filter(Boolean).join(' and ');
+    v.className = 'verdict ' + (bad ? 'bad' : 'ok');
+    v.textContent = bad ? `Logical ${where} error: the correction completed an error chain across the code` : 'Recovered: the logical qubit is intact';
+  }
+  for (const b of boards) {
+    const where = [shot.x['fail_' + b.dec] && 'X', shot.z['fail_' + b.dec] && 'Z'].filter(Boolean).join(' and ');
+    const res = !shown ? '' : where ? `<b class="bad">Logical ${where} error</b>` : '<b class="ok">Recovered</b>';
+    b.tag.hidden = !two;
+    b.tag.className = 'tag' + (shown ? (where ? ' bad' : ' ok') : '');
+    b.tag.innerHTML = `<small>MWPM, ${b.dec}</small>${res}`;
+  }
+}
+
+function renderStats() {
+  const st = set.stats, max = Math.max(st.hard.hi, st.analog.hi, 1e-9);
+  $('stat-note').textContent = `d = ${set.d}, σ = ${set.sigma.toFixed(2)} (${set.squeezing_db.toFixed(1)} dB). ${st.hard.trials.toLocaleString()} trials per decoder, 95% interval.`;
+  const row = (dec) => {
+    const s = st[dec];
+    const val = s.failures ? pct(s.rate) : `< ${pct(s.hi)}`;
+    const ci = s.failures ? `${pct(s.lo)} – ${pct(s.hi)}` : 'no failures seen';
+    return `<div class="stat ${decs().includes(dec) ? 'sel' : ''}"><div class="row"><span>MWPM, ${dec}</span><span class="val">${val}</span></div>
+      <div class="track"><div class="fill" style="width:${Math.max(1, 100 * s.rate / max)}%"></div></div><div class="ci">${ci}</div></div>`;
+  };
+  let ratio = '';
+  if (st.analog.failures && st.hard.failures) ratio = `Analog decoding makes ${(st.hard.rate / st.analog.rate).toFixed(1)}× fewer logical errors here.`;
+  else if (st.hard.failures) ratio = 'Analog decoding saw no logical error in this run.';
+  $('stats').innerHTML = row('hard') + row('analog') + `<div class="ratio">${ratio}</div>`;
+}
+
+function renderStep() {
+  const i = Math.min(5, Math.ceil(state.t - 1e-9));
+  let [title, text] = STEPS[i];
+  const two = state.dec === 'both', [sideH, sideA] = vertical ? ['back', 'front'] : ['left', 'right'];
+  if (i === 4 && two) {
+    text = `Both decoders get exactly the same fired checks. Hard (${sideH}) treats every mode as equally reliable. Analog (${sideA}) also knows how close each bead sat to the cell edge and routes its correction through the modes it trusts least (glowing tiles).`;
+  } else if (i === 4) {
+    text = state.dec === 'analog'
+      ? 'Matching pairs up the fired checks. The analog decoder also knows how close each bead sat to the cell edge, so it routes the correction through the modes it trusts least (glowing tiles).'
+      : 'Matching pairs up the fired checks along the shortest paths. The hard decoder treats every mode as equally reliable.';
+  }
+  if (i === 5 && two) {
+    const fh = failed('hard'), fa = failed('analog');
+    text = fh && fa ? 'Same noise, same syndrome: both corrections completed an error chain across the code (red). This shot was too noisy for either decoder.'
+      : !fh && !fa ? 'Same noise, same syndrome: both decoders recovered the logical qubit, though their corrections may differ.'
+      : `Same noise, same syndrome, different outcome. The ${fh ? 'hard' : 'analog'} decoder (${fh ? sideH : sideA}) completed an error chain across the code (red); the ${fh ? 'analog' : 'hard'} decoder recovered.`;
+  } else if (i === 5) {
+    text = failed(state.dec)
+      ? 'Correction and error together form a chain across the code (red). The logical qubit was flipped.'
+      : 'Every flip is either undone or closed into a harmless loop. All checks are quiet again.';
+  }
+  $('caption').innerHTML = `<b>${i ? i + '. ' : ''}${title}</b><span>${text}</span>`;
+  [...$('steps').children].forEach((li, k) => { li.className = k + 1 === i ? 'on' : k + 1 < i ? 'done' : ''; });
+  $('scrub').value = state.t;
+  $('btn-play').textContent = state.playing ? 'Pause' : state.t >= 5 ? 'Replay' : 'Play';
+  renderOutcomes();
+}
+renderStep.ready = false;
+
+function fillSelect(el, items, value) {
+  el.innerHTML = items.map(([v, label]) => `<option value="${v}">${label}</option>`).join('');
+  el.value = value;
+}
+
+function loadSet(resetShot = true) {
+  set = DOC.sets.find((s) => s.d === state.d && s.sigma === state.sigma);
+  firstShots(set);
+  if (resetShot) state.shot = 0;
+  fillSelect($('sel-shot'), set.shots.map((s, i) => [i, `${s.live ? 'Live shot' : 'Shot ' + (i + 1)} · seed ${s.seed}${s.differs ? ' · decoders disagree' : ''}`]), state.shot);
+  renderStats();
+  renderLive();
+  loadShot();
+}
+
+function loadShot() {
+  shot = set.shots[state.shot];
+  state.t = 0;
+  state.playing = false;
+  buildMarks();
+  renderShotPanel();
+  renderStep.ready = true;
+  renderStep();
+}
+
+function setT(t) { state.t = Math.min(5, Math.max(0, t)); renderStep(); }
+
+$('sel-d').onchange = (e) => { state.d = +e.target.value; layout = DOC.codes[state.d]; shot = null; renderStep.ready = false; buildBoards(); loadSet(); };
+$('sel-sigma').onchange = (e) => { state.sigma = +e.target.value; loadSet(); };
+$('sel-dec').onchange = (e) => {
+  const before = boards.length;
+  state.dec = e.target.value;
+  buildBoards(decs().length !== before);
+  buildMarks(); renderStats(); renderReproduce(); renderStep();
+};
+$('sel-shot').onchange = (e) => { state.shot = +e.target.value; loadShot(); };
+$('btn-play').onclick = () => { if (state.t >= 5) state.t = 0; state.playing = !state.playing; renderStep(); };
+$('btn-restart').onclick = () => { state.playing = false; setT(0); };
+$('btn-prev').onclick = () => { state.playing = false; setT(Math.ceil(state.t - 1e-9) - 1); };
+$('btn-next').onclick = () => { state.playing = false; setT(Math.floor(state.t + 1e-9) + 1); };
+$('btn-shot').onclick = () => {
+  newLiveShot();
+};
+$('scrub').oninput = (e) => { state.playing = false; setT(+e.target.value); };
+[...$('steps').children].forEach((li, k) => { li.onclick = () => { state.playing = false; setT(k + 1); }; });
+
+// 3D or 2D: the same shot and timeline, drawn in perspective or flat.
+const canvas2d = $('view2d');
+function setView(view) {
+  state.view = view;
+  canvas2d.hidden = view !== '2d';
+  canvas.style.visibility = view === '2d' ? 'hidden' : '';
+  $('btn-3d').className = view === '3d' ? 'on' : '';
+  $('btn-2d').className = view === '2d' ? 'on' : '';
+  $('hint').hidden = view === '2d';
+}
+$('btn-3d').onclick = () => setView('3d');
+$('btn-2d').onclick = () => setView('2d');
+
+// Each board's name tag follows the back edge of its board on screen.
+const tagPos = new THREE.Vector3();
+function placeTags() {
+  if (boards.length < 2) return;
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  for (const b of boards) {
+    tagPos.set(b.group.position.x, 0.3, b.group.position.z - N / 2 - 0.9).project(camera);
+    b.tag.style.transform = `translate(-50%, -100%) translate(${((tagPos.x + 1) / 2) * w}px, ${((1 - tagPos.y) / 2) * h}px)`;
+  }
+}
+
+// ------------------------------------------------------------------------- analysis report
+const report = $('analysis'), reportBody = $('analysis-body');
+wireTooltips(report);
+function openAnalysis() {
+  boards.forEach(apply);
+  composer.render();
+  const stepName = STEPS[Math.min(5, Math.ceil(state.t - 1e-9))][0];
+  reportBody.innerHTML = buildAnalysis({ DOC, set, shot, shotIndex: state.shot, snapshot: (state.view === '2d' ? canvas2d : canvas).toDataURL('image/jpeg', 0.9), stepName });
+  report.hidden = false;
+  document.body.classList.add('reporting');
+  report.scrollTop = 0;
+  state.playing = false;
+  renderStep();
+  $('a-close').onclick = closeAnalysis;
+  $('a-pdf').onclick = () => {
+    // The browser's print dialog writes the PDF; the page title becomes the suggested file name.
+    const title = document.title;
+    document.title = `LiDMaS-analysis_d${set.d}_sigma${set.sigma.toFixed(2)}_shot${state.shot + 1}`;
+    window.print();
+    document.title = title;
+  };
+  $('a-close').focus();
+}
+function closeAnalysis() { report.hidden = true; document.body.classList.remove('reporting'); }
+$('btn-analysis').onclick = openAnalysis;
+$('btn-analysis2').onclick = openAnalysis;
+report.onclick = (e) => { if (e.target === report) closeAnalysis(); };
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !report.hidden) closeAnalysis(); });
+
+// ------------------------------------------------------------- live engine (WebAssembly)
+let engine = null, run = null;
+// The first shots of a setting: seeds 1 to 4, led by the first seed on which the two decoders
+// disagree, if one turns up within a short search.
+function firstShots(s) {
+  if (s.shots.length) return;
+  for (let seed = 1; seed <= 4; seed++) s.shots.push({ ...liveShot(engine, s.d, s.sigma, seed), live: false });
+  const t0 = performance.now();
+  for (let seed = 5; !s.shots.some((q) => q.differs) && performance.now() - t0 < 250; seed++) {
+    const q = liveShot(engine, s.d, s.sigma, seed);
+    if (q.differs) s.shots.unshift({ ...q, live: false });
+  }
+  const k = s.shots.findIndex((q) => q.differs);
+  if (k > 0) s.shots.unshift(...s.shots.splice(k, 1));
+}
+const live = {};                                    // live trial results per "d|sigma"
+const wilson = (k, n) => {
+  const z = 1.959963984540054, p = k / n, den = 1 + (z * z) / n;
+  const c = (p + (z * z) / (2 * n)) / den, hw = (z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) / den;
+  return [Math.max(0, c - hw), Math.min(1, c + hw)];
+};
+function renderLive() {
+  const box = $('live');
+  const r = live[set.d + '|' + set.sigma];
+  let html = '';
+  if (r) {
+    const row = (dec) => {
+      const k = r[dec], [lo, hi] = wilson(k, r.trials);
+      return `<div class="stat sel"><div class="row"><span>MWPM, ${dec}</span><span class="val">${k ? pct(k / r.trials) : '< ' + pct(hi)}</span></div><div class="ci">${k ? pct(lo) + ' – ' + pct(hi) : 'no failures seen'} · ${k.toLocaleString()} failures</div></div>`;
+    };
+    html = `<p class="note">${r.trials.toLocaleString()} trials per decoder${r.done ? `, ${r.seconds.toFixed(1)} s${r.seconds > 0.05 ? `, ${Math.round((2 * r.trials) / r.seconds).toLocaleString()} decodes per second` : ''}` : ' so far…'} (seed ${r.seed})</p>${row('hard')}${row('analog')}${r.done ? `<pre class="cmd" style="margin-top:8px">${['hard', 'analog'].map((dec) => nativeCmd(set.d, set.sigma, r.trials / 2, r.seed, dec)).join('\n')}</pre>` : ''}`;
+  } else {
+    html = '<p class="note">Sample and decode fresh trials at this setting, here in the browser.</p>';
+  }
+  const busy = run && !run.done;
+  box.innerHTML = html + `<div class="live-actions"><button id="btn-trials" ${busy ? 'disabled' : ''}>${busy ? 'Running…' : r ? 'Run again' : 'Run 20,480 live trials'}</button></div>`;
+  $('btn-trials').onclick = startTrials;
+}
+function startTrials() {
+  const seed = Math.floor(Math.random() * 1e9), key = set.d + '|' + set.sigma;
+  const r = (live[key] = { hard: 0, analog: 0, trials: 0, seed, done: false, seconds: 0 });
+  const mine = (run = { done: false }), d = set.d, sigma = set.sigma, t0 = performance.now();
+  let block = 0;
+  const step = () => {
+    if (run !== mine) return;                       // superseded by a newer run
+    const c = liveTrials(engine, d, sigma, seed, block++);
+    r.hard += c.hard; r.analog += c.analog; r.trials += c.trials;
+    r.seconds = (performance.now() - t0) / 1000;
+    if (block >= 10) { r.done = mine.done = true; }
+    if (set.d === d && set.sigma === sigma) renderLive();
+    if (!mine.done) setTimeout(step, 0);
+  };
+  renderLive();
+  setTimeout(step, 0);
+}
+function newLiveShot() {
+  const seed = Math.floor(Math.random() * 1e9);
+  set.shots.push(liveShot(engine, set.d, set.sigma, seed));
+  state.shot = set.shots.length - 1;
+  loadSet(false);
+  state.playing = true;
+  renderStep();
+}
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  if (state.playing) {
+    state.t = Math.min(5, state.t + dt * 0.42);
+    if (state.t >= 5) state.playing = false;
+    renderStep();
+  }
+  if (state.view === '2d') {
+    const at = draw2d(canvas2d, { layout, shot, decs: decs(), t: state.t, sqrtPi: DOC.sqrt_pi });
+    boards.forEach((b, k) => { b.tag.style.transform = `translate(-50%, -100%) translate(${at[k].x}px, ${at[k].y}px)`; });
+  } else {
+    if (shot) boards.forEach(apply);
+    controls.update();
+    composer.render();
+    placeTags();
+  }
+  requestAnimationFrame(frame);
+}
+
+const wilsonStat = (failures, trials) => { const [lo, hi] = wilson(failures, trials); return { failures, trials, rate: failures / trials, lo, hi }; };
+
+Promise.all([fetch('data/rates.json').then((r) => r.json()), loadEngine()]).then(([rates, e]) => {
+  engine = e;
+  const sigmas = [...new Set(rates.rows.map((r) => r.sigma))].sort((a, b) => a - b);
+  const db = (s) => -10 * Math.log10(2 * s * s);
+  DOC = {
+    sqrt_pi: Math.sqrt(Math.PI), engine: rates.engine, stat_seed: rates.seed,
+    codes: Object.fromEntries(DISTANCES.map((d) => [d, planarLayout(d)])),
+    sets: rates.rows.map((r) => ({ d: r.d, sigma: r.sigma, squeezing_db: db(r.sigma), shots: [],
+      stats: { hard: wilsonStat(r.hard, rates.trials), analog: wilsonStat(r.analog, rates.trials) } })),
+  };
+  fillSelect($('sel-d'), DISTANCES.map((d) => [d, `Planar surface code, d = ${d}`]), state.d);
+  fillSelect($('sel-sigma'), sigmas.map((s) => [s, `σ = ${s.toFixed(2)}  (${db(s).toFixed(1)} dB)`]), state.sigma);
+  // Optional deep link: ?d=5&sigma=0.5&dec=hard&seed=7&t=4
+  const q = new URLSearchParams(location.search);
+  if (DISTANCES.includes(+q.get('d'))) state.d = +q.get('d');
+  if (sigmas.includes(+q.get('sigma'))) state.sigma = +q.get('sigma');
+  if (['hard', 'analog', 'both'].includes(q.get('dec'))) state.dec = q.get('dec');
+  $('sel-d').value = state.d; $('sel-sigma').value = state.sigma; $('sel-dec').value = state.dec;
+  layout = DOC.codes[state.d];
+  resize();
+  buildBoards();
+  if (+q.get('seed') >= 1) {
+    const here = DOC.sets.find((s) => s.d === state.d && s.sigma === state.sigma);
+    firstShots(here);
+    here.shots.push(liveShot(engine, state.d, state.sigma, Math.floor(+q.get('seed'))));
+    state.shot = here.shots.length - 1;
+  }
+  loadSet(false);
+  if (q.has('t')) setT(+q.get('t'));
+  if (q.get('view') === '2d') setView('2d');
+  resize();
+  $('loading').remove();
+  if (q.has('trials')) startTrials();
+  if (q.has('analysis')) openAnalysis();
+  window.__lidmas = { state, setT, openAnalysis, newLiveShot, startTrials };          // for scripted checks
+  requestAnimationFrame(frame);
+}).catch((err) => { $('loading').textContent = 'Could not start the engine: ' + err.message; });

@@ -1,14 +1,114 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="LiDMaS+ Studio in the browser: watch a surface-GKP code decode shot by shot, hard against analog matching, on the LiDMaS+ engine." />
-    <meta name="theme-color" content="#05070b" />
-    <title>LiDMaS+ · Surface-GKP Decoder &amp; Simulator</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LiDMaS+ Studio</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div class="app">
+  <header class="bar">
+    <div class="brand"><b>LiDMaS+</b><span class="web" title="The LiDMaS+ C++ engine compiled to WebAssembly, running in your browser">web</span></div>
+    <div class="controls">
+      <label>Code<select id="sel-d"></select></label>
+      <label>Noise model<select id="sel-noise">
+        <option value="code_capacity">Code capacity</option>
+        <option disabled>Phenomenological (native engine only)</option>
+        <option disabled>Circuit level (native engine only)</option>
+      </select></label>
+      <label>GKP noise<select id="sel-sigma"></select></label>
+      <label>Decoder<select id="sel-dec">
+        <option value="analog">MWPM, analog</option>
+        <option value="hard">MWPM, hard</option>
+        <option value="both">Hard vs analog, side by side</option>
+      </select></label>
+      <label>Shot<select id="sel-shot"></select></label>
+    </div>
+    <button id="btn-analysis" class="analysis-btn">Analysis</button>
+  </header>
+
+  <main class="stage">
+    <canvas id="view"></canvas>
+    <canvas id="view2d" hidden></canvas>
+    <div class="topleft">
+      <div class="verdict" id="verdict" hidden></div>
+      <button id="btn-analysis2" class="primary" hidden>See the full analysis</button>
+    </div>
+    <div class="caption" id="caption"></div>
+    <div class="viewseg" role="tablist" aria-label="View"><button id="btn-3d" class="on" role="tab">3D</button><button id="btn-2d" role="tab">2D</button></div>
+    <div class="hint" id="hint">Drag to rotate · scroll to zoom</div>
+    <div class="loading" id="loading">Loading the engine…</div>
+  </main>
+
+  <aside class="rail">
+    <section>
+      <h2>This shot</h2>
+      <dl class="kv" id="shot-kv"></dl>
+      <div class="outcomes" id="outcomes"></div>
+    </section>
+    <section>
+      <h2>Logical error rate (reference run)</h2>
+      <p class="note" id="stat-note"></p>
+      <div id="stats"></div>
+      <p class="note limits">Code-capacity noise: independent Gaussian shifts on the data modes, ideal syndrome measurement. A trial is one sector (X or Z) of one shot. Rates below about 0.02 % show as no failures at this number of trials.</p>
+    </section>
+    <section>
+      <h2>Live engine</h2>
+      <div id="live"></div>
+    </section>
+    <section>
+      <h2>Reproduce natively</h2>
+      <p class="note">The same seed gives the same outcome in the native engine. This shot is the first shot of:</p>
+      <pre class="cmd" id="cmd-shot"></pre>
+      <div class="row-actions"><button id="btn-copy-shot">Copy command</button><button id="btn-json">Download shot (JSON)</button></div>
+      <p class="note" style="margin-top:12px">The reference rates on this page:</p>
+      <pre class="cmd" id="cmd-ref"></pre>
+      <div class="row-actions"><button id="btn-copy-ref">Copy command</button><button id="btn-csv">Download rates (CSV)</button></div>
+    </section>
+    <section>
+      <h2>Legend</h2>
+      <ul class="legend">
+        <li><span class="sw tile"></span>Data mode: one GKP cell. The white bead is its shift in (q, p).</li>
+        <li><span class="sw dot x"></span>X flip <span class="sw dot z"></span>Z flip: a shift that came back one grid point off.</li>
+        <li><span class="sw plate x"></span>Z check <span class="sw plate z"></span>X check. Lit with a column: the check fired.</li>
+        <li><span class="sw line x"></span><span class="sw line z"></span>The decoder's correction.</li>
+        <li><span class="sw glow"></span>Analog only: modes the decoder trusts least.</li>
+      </ul>
+    </section>
+    <section class="about">
+      <h2>Engine and sources</h2>
+      <p class="note">Every shot and trial runs in this browser on the LiDMaS+ C++ engine (<code>lidmas_gkp</code>, release <span id="engine-version"></span>) compiled to WebAssembly, with exact minimum-weight matching by PyMatching 2.2.2. It is the same code as the native build, and its results match the native engine for the same seed.</p>
+      <ul class="links">
+        <li><a href="https://github.com/Gottesman-Software/lidmas_cpp/blob/main/web/studio/engine/check.mjs" target="_blank" rel="noreferrer">How the match is checked</a></li>
+        <li><a href="https://gottesman-software.github.io/lidmas_cpp/" target="_blank" rel="noreferrer">Documentation</a></li>
+        <li><a href="https://github.com/Gottesman-Software/lidmas_cpp" target="_blank" rel="noreferrer">Source code</a></li>
+        <li><a href="https://arxiv.org/abs/2604.15389" target="_blank" rel="noreferrer">Paper: arXiv:2604.15389</a></li>
+      </ul>
+    </section>
+  </aside>
+
+  <nav class="transport">
+    <div class="buttons">
+      <button id="btn-restart" title="Restart">⏮</button>
+      <button id="btn-prev" title="Previous step">◀</button>
+      <button id="btn-play" class="primary">Play</button>
+      <button id="btn-next" title="Next step">▶</button>
+      <button id="btn-shot" class="live">New live shot</button>
+    </div>
+    <ol class="steps" id="steps">
+      <li>Noise</li><li>GKP rounding</li><li>Syndrome</li><li>Decoding</li><li>Verdict</li>
+    </ol>
+    <input type="range" id="scrub" min="0" max="5" step="0.01" value="0" aria-label="Timeline">
+  </nav>
+</div>
+<div class="analysis" id="analysis" hidden role="dialog" aria-modal="true" aria-label="Analysis report"><article id="analysis-body"></article></div>
+<script type="module" src="app.js"></script>
+</body>
 </html>
