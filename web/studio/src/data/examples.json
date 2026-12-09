@@ -1,0 +1,58 @@
+[
+ {
+  "name": "d = 5 · analog recovers, hard fails",
+  "d": 5,
+  "sigma": 0.5,
+  "dec": "both",
+  "seed": 6
+ },
+ {
+  "name": "d = 9 · analog recovers, hard fails",
+  "d": 9,
+  "sigma": 0.5,
+  "dec": "both",
+  "seed": 2
+ },
+ {
+  "name": "d = 13 · analog recovers, hard fails",
+  "d": 13,
+  "sigma": 0.52,
+  "dec": "both",
+  "seed": 9
+ },
+ {
+  "name": "d = 21 · analog recovers, hard fails",
+  "d": 21,
+  "sigma": 0.54,
+  "dec": "both",
+  "seed": 5
+ },
+ {
+  "name": "d = 7 · both recover",
+  "d": 7,
+  "sigma": 0.45,
+  "dec": "both",
+  "seed": 1
+ },
+ {
+  "name": "d = 5 · both fail",
+  "d": 5,
+  "sigma": 0.6,
+  "dec": "both",
+  "seed": 9
+ },
+ {
+  "name": "d = 7 · hard recovers, analog fails (rare)",
+  "d": 7,
+  "sigma": 0.55,
+  "dec": "both",
+  "seed": 58
+ },
+ {
+  "name": "d = 3 · quiet shot, analog decoding",
+  "d": 3,
+  "sigma": 0.35,
+  "dec": "analog",
+  "seed": 1
+ }
+]

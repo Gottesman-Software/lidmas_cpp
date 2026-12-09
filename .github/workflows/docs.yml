@@ -6,6 +6,7 @@ on:
     paths:
       - "docs/**"
       - "mkdocs.yml"
+      - "web/studio/**"
       - ".github/workflows/docs.yml"
   workflow_dispatch:
 
@@ -38,6 +39,24 @@ jobs:
 
       - name: Build docs
         run: mkdocs build --strict
+
+      # LiDMaS+ Studio (web): served at <pages>/studio/ beside the docs.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: web/studio/package-lock.json
+
+      - name: Build LiDMaS+ Studio
+        working-directory: web/studio
+        env:
+          STUDIO_BASE: /lidmas_cpp/studio/
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+          npm run build
+          cp -R dist ../../site/studio
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
