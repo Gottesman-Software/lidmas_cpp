@@ -1,0 +1,234 @@
+// Browser build of the lidmas_gkp code-capacity engine (WebAssembly).
+//
+// Wraps the same headers the native engine uses (gkp_common.h, gkp_planar.h,
+// gkp_decoders.h) and PyMatching's sparse blossom, and adds what the live UI
+// needs on top of a pass/fail count: the per-mode detail of a single shot.
+//
+//   lg_shot   one shot, both sectors, decoded hard and analog; returns the
+//             shifts, syndromes and the corrections themselves
+//   lg_stats  blocks of 1024 shots, counted exactly as runSector() in
+//             lidmas_gkp.cpp does (same seeding, same sampling order), so the
+//             failure counts equal the native engine's for the same arguments
+//
+// Build: ui/web/engine/build.sh
+#include <cmath>
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <random>
+#include <vector>
+
+#include "gkp_common.h"
+#include "gkp_decoders.h"
+#include "gkp_planar.h"
+
+#ifdef __EMSCRIPTEN__
+#include <emscripten/emscripten.h>
+#else
+#define EMSCRIPTEN_KEEPALIVE
+#endif
+
+using namespace lidmas_gkp;
+
+namespace {
+
+constexpr int kBlock = 1024;
+
+// Kept identical to flipProbability() in src/gkp_engine/lidmas_gkp.cpp.
+double flipProbability(double r, double sigma) {
+    double num = 0.0, den = 0.0;
+    const double inv = 1.0 / (2.0 * sigma * sigma);
+    const double ref = r * r * inv;
+    for (int m = -6; m <= 6; ++m) {
+        const double x = r + m * kSqrtPi;
+        const double w = std::exp(ref - x * x * inv);
+        den += w;
+        if (m & 1) num += w;
+    }
+    return num / den;
+}
+
+struct Ctx {
+    PlanarCode code;
+    EdgeList el[2];
+    std::unique_ptr<GraphDecoder> hard[2], analog[2];
+};
+
+std::map<int, std::unique_ptr<Ctx>> g_ctx;
+std::vector<double> g_out;
+double g_fail[2];
+
+Ctx& ctx(int d) {
+    auto& p = g_ctx[d];
+    if (!p) {
+        p = std::make_unique<Ctx>();
+        p->code = buildPlanarCode(d);
+        const SectorGraph* g[2] = {&p->code.x_errors, &p->code.z_errors};
+        const std::vector<double> uniform(p->code.n, 1.0);
+        for (int s = 0; s < 2; ++s) {
+            p->el[s] = phenomGraph(*g[s], 0);
+            p->hard[s] = std::make_unique<GraphDecoder>(p->el[s], Algo::MWPM, uniform, false);
+            p->analog[s] = std::make_unique<GraphDecoder>(p->el[s], Algo::MWPM, uniform, true);
+        }
+    }
+    return *p;
+}
+
+// The correction itself (one bit per data mode) of the exact matching. The
+// engine only tracks one observable; here every edge is made an observable,
+// 64 at a time, on a graph built with the same weights. The matching is
+// deterministic in the graph and weights, so the logical outcome of this
+// correction is the engine's outcome.
+void correction(const EdgeList& el, const std::vector<double>& w, const std::vector<uint64_t>& events,
+                std::vector<uint8_t>& corr) {
+    const size_t n = el.size();
+    corr.assign(n, 0);
+    if (events.empty()) return;
+    for (size_t base = 0; base < n; base += 64) {
+        pm::UserGraph ug(static_cast<size_t>(el.num_nodes), 64);
+        for (size_t e = 0; e < n; ++e) {
+            std::vector<size_t> o;
+            if (e >= base && e < base + 64) o.push_back(e - base);
+            if (el.v[e] < 0)
+                ug.add_or_merge_boundary_edge(el.u[e], o, w[e], -1.0, pm::SMALLEST_WEIGHT);
+            else
+                ug.add_or_merge_edge(el.u[e], el.v[e], o, w[e], -1.0, pm::SMALLEST_WEIGHT);
+        }
+        const auto res = pm::decode_detection_events_for_up_to_64_observables(ug.get_mwpm(), events);
+        for (size_t b = 0; b < 64 && base + b < n; ++b)
+            if ((res.obs_mask >> b) & 1ULL) corr[base + b] = 1;
+    }
+}
+
+}  // namespace
+
+extern "C" {
+
+EMSCRIPTEN_KEEPALIVE int lg_modes(int d) { return ctx(d).code.n; }
+EMSCRIPTEN_KEEPALIVE int lg_checks(int d) { return ctx(d).code.x_errors.num_checks; }
+
+// One shot. Returns a pointer to doubles, sector x (q shifts) then sector z
+// (p shifts), each laid out as
+//   k[n] res[n] p[n] hard[n] analog[n] syn[m] fail_hard fail_analog
+EMSCRIPTEN_KEEPALIVE double* lg_shot(int d, double sigma, double seed) {
+    Ctx& c = ctx(d);
+    const int n = c.code.n;
+    const SectorGraph* gs[2] = {&c.code.x_errors, &c.code.z_errors};
+    const int m = gs[0]->num_checks;
+    g_out.assign(2 * (5 * n + m + 2), 0.0);
+    std::vector<uint8_t> flip(n), syn(m), ch, ca;
+    std::vector<double> w(n);
+    const std::vector<double> uniform(n, 1.0);
+    std::vector<uint64_t> events;
+    for (int s = 0; s < 2; ++s) {
+        const SectorGraph& g = *gs[s];
+        double* o = g_out.data() + s * (5 * n + m + 2);
+        std::mt19937_64 rng(blockSeed(static_cast<uint64_t>(seed), d, 0, 0, s));
+        std::normal_distribution<double> gauss(0.0, sigma);
+        std::fill(syn.begin(), syn.end(), 0);
+        for (int q = 0; q < n; ++q) {
+            const double xi = gauss(rng);
+            const double k = std::nearbyint(xi / kSqrtPi);
+            flip[q] = static_cast<uint8_t>(std::llabs(static_cast<long long>(k)) & 1LL);
+            const double res = xi - k * kSqrtPi;
+            const double p = std::clamp(flipProbability(res, sigma), 1e-12, 0.5);
+            w[q] = std::log((1.0 - p) / p);
+            o[q] = k;
+            o[n + q] = res;
+            o[2 * n + q] = p;
+            if (flip[q]) {
+                syn[g.u[q]] ^= 1;
+                if (g.v[q] >= 0) syn[g.v[q]] ^= 1;
+            }
+        }
+        events.clear();
+        for (int ci = 0; ci < m; ++ci) {
+            o[5 * n + ci] = syn[ci];
+            if (syn[ci]) events.push_back(static_cast<uint64_t>(ci));
+        }
+        correction(c.el[s], uniform, events, ch);
+        correction(c.el[s], w, events, ca);
+        int fh = 0, fa = 0;
+        for (int q = 0; q < n; ++q) {
+            o[3 * n + q] = ch[q];
+            o[4 * n + q] = ca[q];
+            if (g.logical[q]) {
+                fh ^= flip[q] ^ ch[q];
+                fa ^= flip[q] ^ ca[q];
+            }
+        }
+        o[5 * n + m] = fh;
+        o[5 * n + m + 1] = fa;
+    }
+    return g_out.data();
+}
+
+// Blocks [block0, block0 + nblocks) of 1024 shots per sector, seeded and
+// sampled as runSector() does for sigma-point 0. Returns {fail_x, fail_z}.
+EMSCRIPTEN_KEEPALIVE double* lg_stats(int d, double sigma, double seed, int block0, int nblocks, int analog) {
+    Ctx& c = ctx(d);
+    const int n = c.code.n;
+    const SectorGraph* gs[2] = {&c.code.x_errors, &c.code.z_errors};
+    std::vector<uint8_t> syn(gs[0]->num_checks);
+    std::vector<double> w(n);
+    std::vector<uint64_t> events;
+    for (int s = 0; s < 2; ++s) {
+        const SectorGraph& g = *gs[s];
+        GraphDecoder& dec = analog ? *c.analog[s] : *c.hard[s];
+        long long fail = 0;
+        for (int b = block0; b < block0 + nblocks; ++b) {
+            std::mt19937_64 rng(blockSeed(static_cast<uint64_t>(seed), d, 0, b, s));
+            std::normal_distribution<double> gauss(0.0, sigma);
+            for (int shot = 0; shot < kBlock; ++shot) {
+                std::fill(syn.begin(), syn.end(), 0);
+                int actual = 0;
+                for (int q = 0; q < n; ++q) {
+                    const double xi = gauss(rng);
+                    const double k = std::nearbyint(xi / kSqrtPi);
+                    const uint8_t f = static_cast<uint8_t>(std::llabs(static_cast<long long>(k)) & 1LL);
+                    if (analog) {
+                        const double p = std::clamp(flipProbability(xi - k * kSqrtPi, sigma), 1e-12, 0.5);
+                        w[q] = std::log((1.0 - p) / p);
+                    }
+                    if (f) {
+                        syn[g.u[q]] ^= 1;
+                        if (g.v[q] >= 0) syn[g.v[q]] ^= 1;
+                        actual ^= g.logical[q];
+                    }
+                }
+                events.clear();
+                for (int ci = 0; ci < g.num_checks; ++ci)
+                    if (syn[ci]) events.push_back(static_cast<uint64_t>(ci));
+                int predicted = 0;
+                if (!events.empty()) {
+                    if (analog) dec.setWeights(w);
+                    predicted = dec.decode(events);
+                }
+                if (predicted != actual) ++fail;
+            }
+        }
+        g_fail[s] = static_cast<double>(fail);
+    }
+    return g_fail;
+}
+
+}  // extern "C"
+
+#ifdef LIDMAS_NATIVE_CHECK
+// Native build of this same file, to compare against the WebAssembly build.
+#include <cstdio>
+int main(int argc, char** argv) {
+    const int d = std::atoi(argv[1]);
+    const double sigma = std::atof(argv[2]), seed = std::atof(argv[3]);
+    const int n = lg_modes(d), m = lg_checks(d), len = 2 * (5 * n + m + 2);
+    const double* o = lg_shot(d, sigma, seed);
+    std::printf("[");
+    for (int i = 0; i < len; ++i) std::printf("%s%.17g", i ? "," : "", o[i]);
+    std::printf("]\n");
+    for (int analog = 0; analog < 2; ++analog) {
+        const double* f = lg_stats(d, sigma, seed, 0, 10, analog);
+        std::printf("%.0f %.0f\n", f[0], f[1]);
+    }
+    return 0;
+}
+#endif
