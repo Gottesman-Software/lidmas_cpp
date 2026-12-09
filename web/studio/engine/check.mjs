@@ -93,5 +93,38 @@ if (gkp) {
   });
   console.log(`3. ${same}/${cases.length} runs of the other noise models and algorithms match the native lidmas_gkp engine`);
 }
+
+// 4. single phenomenological shots (the rounds view), against the native engine with --shots=1
+if (gkp) {
+  const { phenomShot } = await import('../live.js');
+  const dir = mkdtempSync(join(tmpdir(), 'lg-'));
+  let same = 0, n = 0;
+  for (const [d, sigma, sm, rounds] of [[3, 0.42, 0.42, 0], [5, 0.42, 0.42, 0], [5, 0.44, 0.3, 3], [7, 0.42, 0.42, 0]]) for (let seed = 1; seed <= 12; seed++) {
+    const out = join(dir, `s_${d}_${seed}.csv`);
+    execFileSync(gkp, ['--noise=phenomenological', `--d=${d}`, `--sigma=${sigma}`, `--sigma-meas=${sm}`, ...(rounds ? [`--rounds=${rounds}`] : []), '--shots=1', `--seed=${seed}`, `--out=${out}`], { stdio: 'pipe' });
+    const rows = readFileSync(out, 'utf8').trim().split('\n'), head = rows[0].split(','), row = rows[1].split(',');
+    const ref = [row[head.indexOf('fail_x')], row[head.indexOf('fail_z')]].join(' ');
+    const sh = phenomShot(E, d, sigma, sm, rounds, seed), mine = `${sh.x.fail} ${sh.z.fail}`;
+    n++;
+    if (ref === mine) same++; else fail(`phenomenological shot d=${d} seed=${seed}: engine ${ref}, wasm ${mine}`);
+  }
+  console.log(`4. ${same}/${n} single phenomenological shots have the native engine's outcome`);
+}
+
+// 5. the reference tables of the other noise models (../data/rates_models.json, native runs):
+//    a sample of their points must be reproduced by this engine, block by block.
+{
+  const refs = JSON.parse(readFileSync(new URL('../data/rates_models.json', import.meta.url), 'utf8'));
+  const sum = (model, r, blocks, analog) => {
+    let fx = 0, fz = 0;
+    for (let k = 0; k < blocks; k++) { const p = E._lg_run(model, r.d, r.s, r.s, 0, refs.seed, k, analog, 0) >> 3; fx += E.HEAPF64[p]; fz += E.HEAPF64[p + 1]; }
+    return `${fx} ${fz}`;
+  };
+  let same = 0, n = 0;
+  const pick = (rows) => rows.filter((r, i) => r.d <= 7 && i % 3 === 0);
+  for (const r of pick(refs.phenomenological.rows)) { n++; if (sum(1, r, refs.phenomenological.shots / 4096, 0) === `${r.fx} ${r.fz}`) same++; else fail(`reference table: phenomenological d=${r.d} sigma=${r.s}`); }
+  for (const r of pick(refs.circuit_level.rows)) { n++; if (sum(2, r, refs.circuit_level.shots / 256, r.decoder === 'analog' ? 1 : 0) === `${r.fx} ${r.fz}`) same++; else fail(`reference table: circuit level d=${r.d} sigma_gkp=${r.s} ${r.decoder}`); }
+  console.log(`5. ${same}/${n} sampled points of the reference tables are reproduced by this engine`);
+}
 console.log(bad ? `${bad} check(s) FAILED` : 'all checks passed');
 process.exit(bad ? 1 : 0);
