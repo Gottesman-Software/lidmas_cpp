@@ -36,9 +36,14 @@ that address. three.js is loaded from jsDelivr.
   matching side by side, in 3D or 2D. "Draw errors" lets you place flips yourself and see the
   hard decoder's answer. Live trials can use union-find, belief propagation or BP + matching
   in place of exact matching.
-- **Phenomenological and circuit-level noise** (statistics): pick the model in the top bar. These
-  decode a stack of measurement rounds, so the page runs trials and reports rates, with the native
-  command for each run. The code for this is `lab.js`.
+- **Phenomenological and circuit-level noise**: pick the model in the top bar. The page runs trials
+  and reports rates, with the native command for each run, next to reference tables computed
+  natively (`data/rates_models.json`, built by `data/make_rates_models.py`). For phenomenological
+  noise it also draws single shots as a stack of measurement rounds in 3D, with the matching
+  running through space and time (`stack.js`, distances up to 11). The code for the panel is `lab.js`.
+- **Verify this code** (`verify.js`): computes the code parameters, checks that the stabilizers
+  commute and the logical operators are valid, finds the distance exactly by a shortest-odd-cycle
+  search, and has the decoder correct every error of weight up to (d - 1) / 2.
 - **Analysis report**: rates against noise, all distances on one threshold plot, the shot's detail,
   and any runs of the other noise models made in the session.
 - **Share link**: copies a link that reopens the page on the same run.

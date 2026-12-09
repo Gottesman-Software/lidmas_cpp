@@ -238,6 +238,85 @@ EMSCRIPTEN_KEEPALIVE double* lg_run(int model, int d, double a, double b, int ro
     return g_run;
 }
 
+// One phenomenological shot with its history, for the rounds view. Sampled as
+// runPhenomSector() samples the first shot of a run (same seeding, same order
+// of draws), so the outcome is that of `lidmas_gkp --noise=phenomenological
+// --shots=1` with the same seed. Returns, per sector (x then z),
+//   flip[layers*n]  data flips before each measurement
+//   meas[rounds*m]  flipped measurement outcomes
+//   det[layers*m]   detection events
+//   cdat[layers*n]  matched data edges     cmeas[rounds*m]  matched time edges
+//   fail
+EMSCRIPTEN_KEEPALIVE double* lg_phenom_shot(int d, double sigma, double sigma_meas, int rounds_in, double seed) {
+    Ctx& c = ctx(d);
+    const int n = c.code.n;
+    const SectorGraph* gs[2] = {&c.code.x_errors, &c.code.z_errors};
+    const int m = gs[0]->num_checks;
+    const int rounds = rounds_in > 0 ? rounds_in : d, layers = rounds + 1;
+    const size_t len = 2 * static_cast<size_t>(layers) * n + 2 * static_cast<size_t>(rounds) * m +
+                       static_cast<size_t>(layers) * m + 1;
+    g_out.assign(2 * len, 0.0);
+    const double p_data = singleModeLogicalError(sigma), p_meas = singleModeLogicalError(sigma_meas);
+    const double pd = std::clamp(p_data, 1e-15, 0.5), pm_ = std::clamp(p_meas, 1e-15, 0.5);
+    const uint64_t td = threshold(p_data), tm = threshold(p_meas);
+    std::vector<uint8_t> corr;
+    std::vector<uint64_t> events;
+    for (int s = 0; s < 2; ++s) {
+        const SectorGraph& g = *gs[s];
+        double* flip = g_out.data() + s * len;
+        double* meas = flip + static_cast<size_t>(layers) * n;
+        double* det = meas + static_cast<size_t>(rounds) * m;
+        double* cdat = det + static_cast<size_t>(layers) * m;
+        double* cmeas = cdat + static_cast<size_t>(layers) * n;
+        const EdgeList el = phenomGraph(g, rounds);
+        std::vector<double> w(el.size());
+        for (size_t e = 0; e < el.size(); ++e)
+            w[e] = (e < static_cast<size_t>(layers) * n) ? std::log((1 - pd) / pd) : std::log((1 - pm_) / pm_);
+        std::mt19937_64 rng(blockSeed(static_cast<uint64_t>(seed), d, 0, 0, s));
+        std::vector<uint8_t> dt(static_cast<size_t>(layers) * m, 0);
+        int actual = 0;
+        for (int l = 0; l < layers; ++l) {
+            uint8_t* row = dt.data() + static_cast<size_t>(l) * m;
+            for (int q = 0; q < n; ++q) {
+                if (rng() < td) {
+                    flip[static_cast<size_t>(l) * n + q] = 1;
+                    row[g.u[q]] ^= 1;
+                    if (g.v[q] >= 0) row[g.v[q]] ^= 1;
+                    actual ^= g.logical[q];
+                }
+            }
+        }
+        for (int l = 0; l < rounds; ++l) {
+            uint8_t* row = dt.data() + static_cast<size_t>(l) * m;
+            for (int ci = 0; ci < m; ++ci) {
+                if (rng() < tm) {
+                    meas[static_cast<size_t>(l) * m + ci] = 1;
+                    row[ci] ^= 1;
+                    row[m + ci] ^= 1;
+                }
+            }
+        }
+        events.clear();
+        for (size_t i = 0; i < dt.size(); ++i) {
+            det[i] = dt[i];
+            if (dt[i]) events.push_back(i);
+        }
+        correction(el, w, events, corr);
+        int predicted = 0;
+        for (size_t e = 0; e < el.size(); ++e) {
+            if (!corr[e]) continue;
+            if (e < static_cast<size_t>(layers) * n) {
+                cdat[e] = 1;
+                predicted ^= g.logical[e % n];
+            } else {
+                cmeas[e - static_cast<size_t>(layers) * n] = 1;
+            }
+        }
+        flip[len - 1] = predicted != actual;
+    }
+    return g_out.data();
+}
+
 // Decode an error pattern supplied by the caller instead of a sampled one.
 // lg_in(d) returns a buffer of 2n doubles: X flips (q shifts) then Z flips,
 // one 0/1 per data mode. lg_decode(d) returns the layout of lg_shot. A drawn

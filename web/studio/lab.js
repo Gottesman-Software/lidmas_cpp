@@ -1,7 +1,8 @@
 // Statistics for the noise models that decode over many measurement rounds (phenomenological and
 // circuit level). These run the native engine functions in the browser, block by block; there is
 // no shot animation for them.
-import { ALGOS, runBlock } from './live.js';
+import { ALGOS, runBlock, phenomShot } from './live.js';
+import { createStack } from './stack.js';
 
 const $ = (id) => document.getElementById(id);
 const pct = (v) => (v >= 0.1 ? (100 * v).toFixed(1) : v >= 0.01 ? (100 * v).toFixed(2) : (100 * v).toPrecision(2)) + ' %';
@@ -43,29 +44,137 @@ export function labSetting(r) {
     : `d = ${r.d}, σ_gkp = ${r.a} (${dB(r.a).toFixed(1)} dB), σ = ${r.b}`;
 }
 
-export function createLab({ engine, distances, root, side }) {
+// Reference rates of a model as a threshold plot: one line per distance (faint = small), the
+// current distance thick. `rows` are { d, s, k, n } with k failures in n trials.
+function refChart(rows, d0, s0, color, xlabel) {
+  const W = 560, H = 230, top = 12, bottom = 40, left = 52, right = 46, pw = W - left - right, ph = H - top - bottom;
+  const ds = [...new Set(rows.map((r) => r.d))].sort((a, b) => a - b), ss = [...new Set(rows.map((r) => r.s))].sort((a, b) => a - b);
+  const step = ss[1] - ss[0], x = (v) => left + pw * ((v - ss[0] + step / 2) / (ss[ss.length - 1] - ss[0] + step));
+  const lo = Math.log10(3e-5), hi = Math.log10(0.6), y = (v) => top + ph * (1 - (Math.log10(Math.min(0.6, Math.max(3e-5, v))) - lo) / (hi - lo));
+  let out = `<rect x="${left}" y="${top}" width="${pw}" height="${ph}" fill="#111722"/>`;
+  for (const t of [1e-4, 1e-3, 1e-2, 1e-1]) out += `<line x1="${left}" x2="${left + pw}" y1="${y(t)}" y2="${y(t)}" stroke="#222b3a"/><text x="${left - 7}" y="${y(t) + 3.5}" text-anchor="end" class="rt">${t * 100} %</text>`;
+  for (const v of ss) out += `<text x="${x(v)}" y="${top + ph + 15}" text-anchor="middle" class="rt">${String(+v.toFixed(3)).replace(/^0/, '')}</text>`;
+  if (ss.includes(s0)) out += `<rect x="${x(s0) - 9}" y="${top}" width="18" height="${ph}" fill="#fff" opacity=".07"/>`;
+  ds.forEach((d, j) => {
+    const cur = d === d0, op = cur ? 1 : (0.22 + 0.78 * (j / Math.max(1, ds.length - 1))).toFixed(2);
+    const pts = rows.filter((r) => r.d === d && r.k > 0).sort((a, b) => a.s - b.s);
+    if (!pts.length) return;
+    out += `<path d="${pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.s).toFixed(1)} ${y(p.k / p.n).toFixed(1)}`).join('')}" fill="none" stroke="${color}" stroke-width="${cur ? 3 : 1.5}" opacity="${op}" stroke-linejoin="round"/>`;
+    for (const p of pts) out += `<circle cx="${x(p.s)}" cy="${y(p.k / p.n)}" r="${cur ? 3.6 : 2.4}" fill="${color}" opacity="${op}"><title>d = ${d}, ${xlabel} = ${p.s}: ${pct(p.k / p.n)} (${p.k} of ${p.n.toLocaleString()} trials)</title></circle>`;
+    if (j === 0 || j === ds.length - 1 || cur) { const e = pts[0], low = y(e.k / e.n) > top + ph - 16; out += `<text x="${x(e.s) + (low ? 8 : 0)}" y="${y(e.k / e.n) + (low ? 4 : -8)}" text-anchor="${low ? 'start' : 'middle'}" class="rl">d = ${d}</text>`; }
+  });
+  out += `<text x="${left + pw / 2}" y="${H - 5}" text-anchor="middle" class="ra">${xlabel}</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" class="refchart" role="img" aria-label="Reference logical error rates against noise, one line per code distance">${out}</svg>`;
+}
+
+export function createLab({ engine, distances, root, side, layoutOf, refs }) {
   const results = [];                               // newest first
   let model = 'phenomenological', job = null;
+  root.innerHTML = `<div class="lab-grid" id="lab-grid">
+    <div class="lab-view" id="lab-view">
+      <canvas id="stack"></canvas>
+      <div class="stage-tools"><div class="viewseg"><button id="st-x" class="on" title="Show the X-flip sector">X</button><button id="st-z" class="on" title="Show the Z-flip sector">Z</button><button id="st-err" class="on" title="Show what really happened: the flips and wrong outcomes the decoder cannot see">Hidden errors</button></div><div class="viewseg zoom"><button id="st-out" aria-label="Zoom out">−</button><button id="st-in" aria-label="Zoom in">+</button></div></div>
+      <div class="caption" id="stack-caption"></div>
+      <div class="stack-bar"><button id="st-play" class="primary">Play</button><input type="range" id="st-scrub" min="0" max="1" step="0.01" value="0" aria-label="Rounds"><button id="st-new" class="live">New shot</button></div>
+    </div>
+    <div id="lab-form"></div>
+  </div>`;
+  const formRoot = root.querySelector('#lab-form');
+  const stack = createStack(root.querySelector('#stack'));
+  const view = { shot: null, t: 0, playing: false, last: 0 };
+  const tEnd = () => (view.shot ? view.shot.layers + 1 : 1);
+
+  function stackCaption() {
+    const sh = view.shot, L = sh.layers, t = view.t;
+    const sum = (rows) => rows.reduce((n, r) => n + r.reduce((a, v) => a + v, 0), 0);
+    let title, text;
+    if (t < L) {
+      const l = Math.min(L, Math.floor(t) + 1);
+      title = `Round ${l} of ${L}${l === L ? ' (the final, perfect round)' : ''}`;
+      text = 'Each plane is one round of syndrome measurement. A check lights up when its outcome differs from the round before: a detection event. Discs are the data flips that happened; white bars are outcomes that were read wrongly. The decoder sees only the lit checks.';
+    } else {
+      const bad = ['x', 'z'].filter((s) => sh[s].fail).map((s) => s.toUpperCase()).join(' and ');
+      title = bad ? `Logical ${bad} error` : 'Recovered';
+      text = `The decoder pairs up the detection events through space and time (thick lines): a line inside a plane is a data flip it infers, a vertical line is a wrong outcome it infers. ${bad ? 'Here its inferred flips and the real ones together cross the code (red).' : 'Its inferred flips undo the real ones up to harmless loops.'}`;
+    }
+    const n = (k) => sum(sh.x[k]) + sum(sh.z[k]);
+    $('stack-caption').innerHTML = `<b>${title}</b><span>${text}</span><span class="stack-counts">${n('det')} detection events · ${n('flip')} data flips · ${n('meas')} wrong outcomes · seed ${sh.seed}</span>`;
+    $('st-scrub').value = t;
+    $('st-play').textContent = view.playing ? 'Pause' : t >= tEnd() ? 'Replay' : 'Play';
+  }
+  function showShot(seed, play = true) {
+    const v = values.phenomenological;
+    view.shot = phenomShot(engine, v.d, v.a, v.b, v.rounds, seed);
+    stack.build(layoutOf(v.d), view.shot);
+    view.t = 0; view.playing = play;
+    $('st-scrub').max = tEnd();
+    stackCaption();
+    renderResults();
+  }
+  function frame(now) {
+    const dt = Math.min(0.1, (now - view.last) / 1000);
+    view.last = now;
+    if (!root.hidden && model === 'phenomenological' && view.shot) {
+      if (view.playing) { view.t = Math.min(tEnd(), view.t + dt * 1.6); if (view.t >= tEnd()) view.playing = false; stackCaption(); }
+      stack.render(view.t);
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  $('st-play').onclick = () => { if (view.t >= tEnd()) view.t = 0; view.playing = !view.playing; stackCaption(); };
+  $('st-scrub').oninput = (e) => { view.playing = false; view.t = +e.target.value; stackCaption(); };
+  $('st-new').onclick = () => { if ($('lab-shot')) $('lab-shot').click(); };
+  for (const [id, k] of [['st-x', 'x'], ['st-z', 'z'], ['st-err', 'errors']]) $(id).onclick = (e) => { const on = !e.currentTarget.classList.contains('on'); e.currentTarget.classList.toggle('on', on); stack.setShow(k, on); };
+  $('st-in').onclick = () => stack.zoom(1.25);
+  $('st-out').onclick = () => stack.zoom(1 / 1.25);
+  const SHOT_MAX_D = 11;
   const values = { phenomenological: { d: 5, a: 0.4, b: 0.4, rounds: 0, decoder: 'hard', algo: 'mwpm' }, circuit_level: { d: 5, a: 0.16, b: 0, rounds: 0, decoder: 'analog', algo: 'mwpm' } };
 
   function renderForm() {
     const M = MODELS[model], v = values[model], busy = job && !job.done;
-    root.innerHTML = `<div class="lab-card">
+    $('lab-grid').classList.toggle('with-view', model === 'phenomenological');
+    formRoot.innerHTML = `<div class="lab-card">
       <h2>${M.name}</h2>
       <p class="lab-code" id="lab-code">${M.code(v.d)}</p>
       <p class="note">${M.text}</p>
-      <p class="note">This model decodes a stack of measurement rounds, so the page runs its statistics and does not animate a single shot. Each run uses the native engine code, in blocks, and can be repeated natively from the command shown with the result.</p>
+      <p class="note">${model === 'phenomenological' ? 'The view on the left draws one shot as a stack of rounds, with the matching running through space and time. Trials' : 'This model decodes a whole circuit history, so the page runs its statistics and does not animate a single shot. Trials'} use the native engine code, in blocks, and can be repeated natively from the command shown with the result.</p>
       <form id="lab-form" novalidate>
         <label>Code distance d<select id="lab-d">${distances.map((d) => `<option value="${d}" ${d === v.d ? 'selected' : ''}>${d}</option>`).join('')}</select></label>
         ${M.fields.map(([k, label, , min, max]) => `<label>${label}<input id="lab-${k}" type="number" min="${min}" max="${max}" step="${k === 'rounds' ? 1 : 0.001}" value="${v[k]}"></label>`).join('')}
         <label>Decoder weights<select id="lab-decoder">${M.decoders.map((k) => `<option value="${k}" ${k === v.decoder ? 'selected' : ''}>${k === 'analog' ? 'Analog' : 'Hard'}</option>`).join('')}</select></label>
         <label>Algorithm<select id="lab-algo">${ALGOS.map(([k, n]) => `<option value="${k}" ${k === v.algo ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         <p class="c-error" id="lab-error" role="alert" hidden></p>
-        <div class="lab-actions"><button type="submit" class="primary" id="lab-run" ${busy ? 'disabled' : ''}>${busy ? 'Running…' : 'Run trials'}</button><span class="note" id="lab-progress"></span></div>
+        <div class="lab-actions"><button type="submit" class="primary" id="lab-run" ${busy ? 'disabled' : ''}>${busy ? 'Running…' : 'Run trials'}</button>${model === 'phenomenological' ? '<button type="button" id="lab-shot">Show a shot with these settings</button>' : ''}<span class="note" id="lab-progress"></span></div>
       </form>
+      ${refBlock()}
     </div>`;
-    $('lab-d').onchange = (e) => { v.d = +e.target.value; $('lab-code').textContent = M.code(v.d); };
+    if ($('lab-shot')) $('lab-shot').onclick = () => {
+      const err = read();
+      $('lab-error').hidden = !err;
+      if (err) { $('lab-error').textContent = err; return; }
+      if (values.phenomenological.d > SHOT_MAX_D) { $('lab-error').hidden = false; $('lab-error').textContent = `The rounds view is drawn for distances up to ${SHOT_MAX_D}; trials run at every distance.`; return; }
+      showShot(1 + Math.floor(Math.random() * 999999999));
+    };
+    if ($('lab-refdec')) $('lab-refdec').onchange = (e) => { v.decoder = e.target.value; renderForm(); };
+    $('lab-d').onchange = (e) => { read(); v.d = +e.target.value; renderForm(); };
+    $('lab-decoder').onchange = (e) => { read(); v.decoder = e.target.value; renderForm(); };
     $('lab-form').onsubmit = (e) => { e.preventDefault(); start(); };
+  }
+
+  // The reference table of the model on show, as a threshold plot.
+  function refBlock() {
+    const R = refs && refs[model], v = values[model];
+    if (!R) return '';
+    const rows = R.rows.filter((r) => !r.decoder || r.decoder === v.decoder).map((r) => ({ d: r.d, s: r.s, k: r.fx + r.fz, n: 2 * R.shots }));
+    const here = rows.find((r) => r.d === v.d && r.s === v.a && (model === 'circuit_level' ? v.b === v.a : v.b === v.a && (!v.rounds || v.rounds === v.d)));
+    const [lo, hi] = here ? wilson(here.k, here.n) : [0, 0];
+    const what = model === 'phenomenological' ? 'σ_meas = σ and d noisy rounds, hard weights' : `gate noise σ = σ_gkp, ${v.decoder} weights`;
+    return `<div class="lab-ref">
+      <h3>Reference rates (native engine)</h3>
+      <p class="note">${what}, exact matching. ${(2 * R.shots).toLocaleString()} trials per point, seed ${refs.seed}. Lines are code distances, fainter for small codes; they cross near the threshold. Points with no failure are left out.</p>
+      ${refChart(rows, v.d, v.a, model === 'circuit_level' && v.decoder === 'analog' ? '#1fb5a3' : '#8b6ff0', model === 'phenomenological' ? 'σ' : 'σ_gkp')}
+      <p class="note">${here ? `At this setting: ${here.k ? `${pct(here.k / here.n)} (${pct(lo)} to ${pct(hi)})` : `no failure, below ${pct(hi)}`}.` : 'Your current setting is not a point of this table; run trials to measure it.'}${rows.some((r) => r.d === v.d) ? '' : ` The table stops at d = ${Math.max(...rows.map((r) => r.d))}.`}</p>
+    </div>`;
   }
 
   function read() {
@@ -107,11 +216,18 @@ export function createLab({ engine, distances, root, side }) {
     renderResults();
     setTimeout(step, 20);
   }
+  start.error = () => { const err = read(); $('lab-error').hidden = !err; if (err) $('lab-error').textContent = err; };
 
   function renderResults() {
-    const head = '<h2>Results in this session</h2>';
-    if (!results.length) { side.innerHTML = head + '<p class="note">No runs yet. Set the model up and press “Run trials”. Running the same setting again adds more trials to it.</p>'; return; }
-    side.innerHTML = head + results.map((r, i) => {
+    let head = '';
+    if (model === 'phenomenological' && view.shot) {
+      const sh = view.shot, cmd = `lidmas_gkp --noise=phenomenological --d=${sh.d} --sigma=${sh.sigma} --sigma-meas=${sh.sigmaMeas}${sh.rounds !== sh.d ? ` --rounds=${sh.rounds}` : ''} --shots=1 --seed=${sh.seed} --out=run.csv`;
+      const res = (s) => (sh[s].fail ? '<b class="bad">Logical error</b>' : '<b class="ok">Recovered</b>');
+      head = `<h2>This shot</h2><div class="outcomes"><div class="outcome sel"><small>X sector</small>${res('x')}</div><div class="outcome sel"><small>Z sector</small>${res('z')}</div></div>
+        <p class="note" style="margin-top:10px">d = ${sh.d}, σ = ${sh.sigma}, σ_meas = ${sh.sigmaMeas}, ${sh.rounds} noisy rounds + 1 perfect. The same seed gives the same outcome natively:</p><pre class="cmd" id="lab-cmd-shot">${cmd}</pre><div class="row-actions"><button data-copy="lab-cmd-shot">Copy command</button></div><div class="lab-sep"></div>`;
+    }
+    head += '<h2>Results in this session</h2>';
+    side.innerHTML = head + (!results.length ? '<p class="note">No runs yet. Set the model up and press “Run trials”. Running the same setting again adds more trials to it.</p>' : '') + results.map((r, i) => {
       const n = 2 * r.shots, k = r.fx + r.fz, [lo, hi] = n ? wilson(k, n) : [0, 1];
       return `<div class="lab-result">
         <div class="lab-title">${MODELS[r.model].name}</div>
@@ -127,7 +243,9 @@ export function createLab({ engine, distances, root, side }) {
 
   return {
     results,
-    show(m) { model = m; renderForm(); renderResults(); },
+    show(m, seed) { model = m; renderForm(); if (m === 'phenomenological' && (!view.shot || seed)) showShot(seed || 3, !!seed); renderResults(); },
+    view, setT(t) { view.playing = false; view.t = Math.min(tEnd(), Math.max(0, t)); stackCaption(); },
+    snapshot: () => (model === 'phenomenological' && view.shot ? stack.snapshot(view.t) : null),
     stop() { job = null; },
     run: start,
   };

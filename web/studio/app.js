@@ -10,6 +10,7 @@ import { loadEngine, liveShot, liveTrials, decodeDrawn, ALGOS } from './live.js'
 import { createLab, MODELS, nativeLabCmd, labSetting, wilson } from './lab.js';
 import { DISTANCES, planarLayout } from './layout.js';
 import { draw2d, modeAt } from './view2d.js';
+import { structureChecks, decoderPatterns } from './verify.js';
 
 const $ = (id) => document.getElementById(id);
 const ENGINE_RELEASE = '1.3.0';                      // the LiDMaS+ release the engine was compiled from
@@ -390,6 +391,7 @@ function renderStep() {
     text = !n ? 'Click a data mode in the 2D view to place or remove a flip. The hard decoder (exact matching) answers at once.'
       : where ? `${n} flip${n > 1 ? 's' : ''} placed. The decoder's correction (lines) completes a chain across the code with them: a logical ${where} error.`
       : `${n} flip${n > 1 ? 's' : ''} placed. The decoder's correction (lines) undoes them or closes them into harmless loops: recovered.`;
+    if (n) { const c = count(shot.x.hard) + count(shot.z.hard); text += ` The correction uses ${c} mode${c === 1 ? '' : 's'}; minimum-weight matching guarantees no lighter one fits these fired checks.`; }
   }
   $('caption').innerHTML = `<b>${i && !draw ? i + '. ' : ''}${title}</b><span>${text}</span>`;
   [...$('steps').children].forEach((li, k) => { li.className = k + 1 === i ? 'on' : k + 1 < i ? 'done' : ''; });
@@ -458,6 +460,7 @@ function openCustom() {
 }
 function applyCustom(v) {
   exitDraw(false);
+  if (v.d !== state.d) resetVerify();
   const sameBoard = v.d === state.d && v.dec === state.dec;
   state.d = v.d; state.sigma = v.sigma; state.dec = v.dec;
   $('sel-d').value = v.d; $('sel-dec').value = v.dec;
@@ -546,11 +549,48 @@ $('btn-draw-done').onclick = () => exitDraw();
 $('btn-draw-clear').onclick = () => { draw.x.fill(0); draw.z.fill(0); redraw(); };
 for (const b of ['x', 'z']) $('btn-brush-' + b).onclick = () => { draw.brush = b; $('btn-brush-x').classList.toggle('on', b === 'x'); $('btn-brush-z').classList.toggle('on', b === 'z'); };
 
+// ------------------------------------------------------------- verify this code
+let verifyJob = null;
+const vrow = (r) => `<div class="vrow ${r.ok === null ? 'wait' : r.ok ? 'ok' : 'bad'}"><i>${r.ok === null ? '…' : r.ok ? '✓' : '✗'}</i><b>${r.title}</b><span>${r.text}</span></div>`;
+function resetVerify() { verifyJob = null; $('verify').innerHTML = ''; $('btn-verify').disabled = false; $('btn-verify').textContent = 'Run the checks'; }
+function runVerify() {
+  const d = state.d, n = layout.data.length, t = (d - 1) / 2;
+  const rows = structureChecks(layout);
+  const { patterns, total, exhaustive } = decoderPatterns(n, t);
+  const dec = { ok: null, title: 'The decoder corrects every light error', text: 'Running…' };
+  const job = (verifyJob = {});
+  let i = 0, failures = 0;
+  const paint = () => { $('verify').innerHTML = [...rows, dec].map(vrow).join('') + '<p class="note">The distance search is exact for this code, because each data mode touches at most two checks of a kind. These checks cover the lattice and decoder on this page, not the noise model.</p>'; };
+  const flips = new Float64Array(n);
+  const step = () => {
+    if (verifyJob !== job) return;
+    const t0 = performance.now();
+    while (i < patterns.length && performance.now() - t0 < 30) {
+      flips.fill(0);
+      for (const q of patterns[i]) flips[q] = 1;
+      const r = decodeDrawn(engine, d, flips, flips);
+      if (r.x.fail_hard || r.z.fail_hard) failures++;
+      i++;
+    }
+    const what = exhaustive ? `all ${total.toLocaleString()} error patterns of weight up to ${t}` : `${patterns.length.toLocaleString()} random patterns of weight ${t} (of ${Math.round(total).toLocaleString()} up to that weight)`;
+    if (i < patterns.length) { dec.text = `${i.toLocaleString()} of ${patterns.length.toLocaleString()} patterns…`; paint(); setTimeout(step, 0); return; }
+    dec.ok = failures === 0;
+    dec.text = `A distance-${d} code must correct any ${t} flip${t > 1 ? 's' : ''}. The hard decoder was given ${what}, as X flips and as Z flips: ${failures ? `${failures} left a logical error` : 'every one was corrected'}.`;
+    paint();
+    $('btn-verify').disabled = false;
+    $('btn-verify').textContent = 'Run again';
+  };
+  $('btn-verify').disabled = true;
+  paint();
+  setTimeout(step, 20);
+}
+$('btn-verify').onclick = runVerify;
+
 // ------------------------------------------------------------- noise models
 // Code capacity is played shot by shot. The other two decode a stack of measurement rounds and
 // are run for their statistics (lab.js).
 let lab = null;
-function setNoise(noise) {
+function setNoise(noise, seed = 0) {
   exitDraw();
   state.noise = noise;
   const on = noise !== 'code_capacity';
@@ -559,7 +599,7 @@ function setNoise(noise) {
   for (const id of ['sel-d', 'sel-sigma', 'sel-dec', 'sel-shot']) $(id).disabled = on;
   $('sel-noise').value = noise;
   state.playing = false;
-  if (on) lab.show(noise); else { lab.stop(); resize(); }
+  if (on) lab.show(noise, seed); else { lab.stop(); resize(); }
 }
 $('sel-noise').onchange = (e) => setNoise(e.target.value);
 $('sel-algo').onchange = (e) => { state.algo = e.target.value; renderLive(); };
@@ -568,7 +608,7 @@ $('sel-algo').onchange = (e) => { state.algo = e.target.value; renderLive(); };
 // A link that reopens the page on exactly what is on screen.
 function shareLink() {
   const q = new URLSearchParams();
-  if (state.noise !== 'code_capacity') q.set('noise', state.noise);
+  if (state.noise !== 'code_capacity') { q.set('noise', state.noise); if (state.noise === 'phenomenological' && lab.view.shot) { q.set('pseed', lab.view.shot.seed); q.set('pt', Math.round(lab.view.t * 100) / 100); } }
   else {
     q.set('d', state.d);
     q.set('dec', draw ? draw.was : state.dec);
@@ -592,7 +632,7 @@ $('btn-share').onclick = (e) => {
 
 function setT(t) { state.t = Math.min(5, Math.max(0, t)); renderStep(); }
 
-$('sel-d').onchange = (e) => { exitDraw(false); state.d = +e.target.value; layout = DOC.codes[state.d]; shot = null; renderStep.ready = false; buildBoards(); loadSet(); };
+$('sel-d').onchange = (e) => { exitDraw(false); resetVerify(); state.d = +e.target.value; layout = DOC.codes[state.d]; shot = null; renderStep.ready = false; buildBoards(); loadSet(); };
 $('sel-sigma').onchange = (e) => { state.sigma = +e.target.value; loadSet(); };
 $('sel-dec').onchange = (e) => {
   const before = boards.length;
@@ -800,7 +840,7 @@ function frame(now) {
 }
 
 
-Promise.all([fetch('data/rates.json').then((r) => r.json()), loadEngine()]).then(([rates, e]) => {
+Promise.all([fetch('data/rates.json').then((r) => r.json()), loadEngine(), fetch('data/rates_models.json').then((r) => (r.ok ? r.json() : null)).catch(() => null)]).then(([rates, e, modelRefs]) => {
   engine = e;
   const sigmas = [...new Set(rates.rows.map((r) => r.sigma))].sort((a, b) => a - b);
   const db = (s) => -10 * Math.log10(2 * s * s);
@@ -832,10 +872,11 @@ Promise.all([fetch('data/rates.json').then((r) => r.json()), loadEngine()]).then
   if (+q.get('zoom') > 0) zoomBy(+q.get('zoom'));
   resize();
   $('loading').remove();
-  lab = createLab({ engine, distances: DISTANCES, root: $('lab'), side: $('lab-side') });
+  lab = createLab({ engine, distances: DISTANCES, root: $('lab'), side: $('lab-side'), layoutOf: (d) => DOC.codes[d], refs: modelRefs });
   fillSelect($('sel-algo'), ALGOS, state.algo);
   if (ALGOS.some(([k]) => k === q.get('algo'))) { state.algo = q.get('algo'); $('sel-algo').value = state.algo; renderLive(); }
-  if (MODELS[q.get('noise')]) { setNoise(q.get('noise')); if (q.has('labrun')) lab.run(); }
+  if (MODELS[q.get('noise')]) { setNoise(q.get('noise'), +q.get('pseed') || 0); if (q.has('pt')) lab.setT(+q.get('pt')); if (q.has('labrun')) lab.run(); }
+  if (q.has('verify')) runVerify();
   if (q.has('draw')) {                               // ?draw=x:3,7;z:12  (mode indices), for scripted checks and shared links
     enterDraw();
     for (const part of q.get('draw').split(';')) { const [s, list] = part.split(':'); if (draw[s] && list) list.split(',').forEach((i) => { if (+i >= 0 && +i < draw[s].length) draw[s][+i] = 1; }); }

@@ -56,3 +56,20 @@ export function liveTrials(E, d, sigma, seed, block, algo = 'mwpm') {
   const count = (analog) => { const r = runBlock(E, { model: 'code_capacity', d, a: sigma, seed, block, analog, algo }); return r.fx + r.fz; };
   return { hard: count(false), analog: count(true), trials: 2048 };
 }
+
+// One phenomenological shot with its whole history (see lg_phenom_shot in engine/lidmas_wasm.cpp).
+// Per sector: flip[l][q], meas[l][c], det[l][c], cdat[l][q] (matched data edges), cmeas[l][c]
+// (matched time edges between rounds l and l + 1), fail.
+export function phenomShot(E, d, sigma, sigmaMeas, rounds, seed) {
+  const n = E._lg_modes(d), m = E._lg_checks(d), R = rounds > 0 ? rounds : d, L = R + 1;
+  const len = 2 * L * n + 2 * R * m + L * m + 1;
+  const base = E._lg_phenom_shot(d, sigma, sigmaMeas, R, seed) >> 3;
+  const sector = (s) => {
+    const o = E.HEAPF64.subarray(base + s * len, base + (s + 1) * len);
+    let at = 0;
+    const take = (rows, w) => { const out = []; for (let r = 0; r < rows; r++) { out.push(Array.from(o.subarray(at, at + w))); at += w; } return out; };
+    const flip = take(L, n), meas = take(R, m), det = take(L, m), cdat = take(L, n), cmeas = take(R, m);
+    return { flip, meas, det, cdat, cmeas, fail: o[len - 1] };
+  };
+  return { d, sigma, sigmaMeas, rounds: R, layers: L, seed, x: sector(0), z: sector(1) };
+}
