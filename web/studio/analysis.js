@@ -16,9 +16,10 @@ function rateChart(DOC, set) {
   const W = 880, H = 290, top = 34, bottom = 44, left = 64, gap = 22;
   const pw = (W - left - 8 - gap * (ds.length - 1)) / ds.length, ph = H - top - bottom;
   const lo = Math.log10(3e-5), hi = Math.log10(0.6);
-  const y = (v) => top + ph * (1 - (Math.log10(v) - lo) / (hi - lo));
-  const sigmas = [...new Set(DOC.sets.map((s) => s.sigma))].sort((a, b) => a - b);
-  const s0 = sigmas[0] - 0.025, s1 = sigmas[sigmas.length - 1] + 0.025;
+  const y = (v) => top + ph * (1 - (Math.log10(Math.min(0.6, Math.max(3e-5, v))) - lo) / (hi - lo));
+  const sigmas = [...new Set(DOC.sets.filter((s) => !s.custom).map((s) => s.sigma))].sort((a, b) => a - b);
+  const shown = DOC.sets.filter((q) => ds.includes(q.d)).map((q) => q.sigma);          // custom noise levels widen the axis
+  const s0 = Math.min(...shown) - 0.025, s1 = Math.max(...shown) + 0.025;
   let out = '';
   ds.forEach((d, k) => {
     const x0 = left + k * (pw + gap);
@@ -31,9 +32,10 @@ function rateChart(DOC, set) {
       if (k === 0) out += `<text class="tick" x="${x0 - 7}" y="${y(t) + 3.5}" text-anchor="end">${t * 100} %</text>`;
     }
     sigmas.forEach((s) => { out += `<text class="tick" x="${x(s)}" y="${top + ph + 15}" text-anchor="middle">${s.toFixed(2).slice(1)}</text>`; });
+    DOC.sets.filter((q) => q.d === d && q.custom).forEach((q) => { out += `<text class="tick" x="${x(q.sigma)}" y="${top + ph + 15}" text-anchor="middle">${String(+q.sigma.toFixed(3)).replace(/^0/, '')}</text>`; });
     out += `<text class="ptitle${cur ? ' cur' : ''}" x="${x0}" y="${top - 9}">d = ${d}${cur ? '  (this run)' : ''}</text>`;
     for (const dec of DECS) {
-      const pts = sigmas.map((s) => ({ s, st: DOC.sets.find((q) => q.d === d && q.sigma === s).stats[dec] }));
+      const pts = DOC.sets.filter((q) => q.d === d).map((q) => ({ s: q.sigma, st: q.stats[dec] }));
       let path = '', pen = false;
       pts.forEach(({ s, st }) => {
         if (!st.failures) { pen = false; return; }
@@ -44,12 +46,12 @@ function rateChart(DOC, set) {
       pts.forEach(({ s, st }) => {
         const here = cur && s === set.sigma ? ' here' : '';
         if (st.failures) {
-          const tip = `d = ${d}, σ = ${s.toFixed(2)}, ${dec}: ${pct(st.rate)} (95%: ${pct(st.lo)} to ${pct(st.hi)}), ${st.failures} of ${st.trials.toLocaleString()} trials`;
+          const tip = `d = ${d}, σ = ${+s.toFixed(3)}, ${dec}: ${pct(st.rate)} (95%: ${pct(st.lo)} to ${pct(st.hi)}), ${st.failures} of ${st.trials.toLocaleString()} trials`;
           out += `<line class="whisk ${dec}" x1="${x(s)}" x2="${x(s)}" y1="${y(Math.max(st.lo, 3e-5))}" y2="${y(st.hi)}"/>`;
           out += `<circle class="pt ${dec}${here}" cx="${x(s)}" cy="${y(st.rate)}" r="4.5" data-tip="${esc(tip)}"/>`;
         } else {
           const cx = x(s), cy = y(st.hi);
-          const tip = `d = ${d}, σ = ${s.toFixed(2)}, ${dec}: no failure in ${st.trials.toLocaleString()} trials, so below ${pct(st.hi)} (95%)`;
+          const tip = `d = ${d}, σ = ${+s.toFixed(3)}, ${dec}: no failure in ${st.trials.toLocaleString()} trials, so below ${pct(st.hi)} (95%)`;
           out += `<path class="bound ${dec}${here}" d="M${cx - 5} ${cy - 4}h10l-5 8z" data-tip="${esc(tip)}"/>`;
         }
       });
@@ -141,7 +143,7 @@ function rateTable(DOC, set) {
   const rows = DOC.sets.filter((q) => q.d === set.d).map((q) => {
     const h = q.stats.hard, a = q.stats.analog;
     const gain = h.failures && a.failures ? (h.rate / a.rate).toFixed(1) + '×' : 'n/a';
-    return `<tr class="${q === set ? 'cur' : ''}"><td class="num">${q.d}</td><td class="num">${q.sigma.toFixed(2)}</td><td class="num">${q.squeezing_db.toFixed(1)}</td><td class="num">${cell(h)}</td><td class="num">${cell(a)}</td><td class="num">${gain}</td></tr>`;
+    return `<tr class="${q === set ? 'cur' : ''}"><td class="num">${q.d}</td><td class="num">${+q.sigma.toFixed(3)}${q.custom ? " (custom)" : ""}</td><td class="num">${q.squeezing_db.toFixed(1)}</td><td class="num">${cell(h)}</td><td class="num">${cell(a)}</td><td class="num">${gain}</td></tr>`;
   }).join('');
   return `<table><thead><tr><th>d</th><th>σ</th><th>dB</th><th>Hard: rate (95% interval)</th><th>Analog: rate (95% interval)</th><th>Hard ÷ analog</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
@@ -161,7 +163,7 @@ export function buildAnalysis({ DOC, set, shot, shotIndex, snapshot, stepName })
   return `
   <header class="a-head">
     <div><h1>LiDMaS+ analysis report</h1>
-    <p>Planar surface code, d = ${set.d} (${shot.x.k.length} GKP modes) · code-capacity noise, σ = ${set.sigma.toFixed(2)} (${set.squeezing_db.toFixed(1)} dB) · shot seed ${shot.seed}</p></div>
+    <p>Planar surface code, d = ${set.d} (${shot.x.k.length} GKP modes) · code-capacity noise, σ = ${set.sigma.toFixed(set.custom ? 3 : 2)} (${set.squeezing_db.toFixed(1)} dB) · shot seed ${shot.seed}</p></div>
     <div class="a-actions"><button id="a-pdf" class="primary">Export PDF</button><button id="a-close">Close</button></div>
   </header>
 

@@ -18,7 +18,7 @@ function touching(layout) {
 }
 
 // Draws every board and returns where each board's name tag goes: [{ x, y }] in CSS pixels.
-export function draw2d(cv, { layout, shot, decs, t, sqrtPi }) {
+export function draw2d(cv, { layout, shot, decs, t, sqrtPi, zoom = 1, pan = [0, 0] }) {
   const dpr = Math.min(devicePixelRatio || 1, 2), w = cv.clientWidth, h = cv.clientHeight;
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   const ctx = cv.getContext('2d');
@@ -29,7 +29,8 @@ export function draw2d(cv, { layout, shot, decs, t, sqrtPi }) {
   const top = 64, bottom = Math.min(124, h * 0.2), side = 20, gap = nb > 1 ? 28 : 0;
   const aw = tall ? w - 2 * side : (w - 2 * side - gap * (nb - 1)) / nb;
   const ah = tall ? (h - top - bottom - (gap + 40) * (nb - 1)) / nb : h - top - bottom;
-  const u = Math.max(2, Math.min(aw, ah) / (N + 1.3));
+  const u = Math.max(2, Math.min(aw, ah) / (N + 1.3)) * zoom;
+  const midX = w / 2, midY = top + (h - top - bottom) / 2;
   const e = [0, 1, 2, 3, 4].map((k) => ease(t - k));
   const pulse = 0.75 + 0.25 * Math.sin(performance.now() / 180);
   const touch = touching(layout);
@@ -37,10 +38,10 @@ export function draw2d(cv, { layout, shot, decs, t, sqrtPi }) {
 
   decs.forEach((dec, k) => {
     const off = nb > 1 ? k - 0.5 : 0;
-    const cx = w / 2 + (tall ? 0 : off * (aw + gap)), cy = top + (h - top - bottom) / 2 + (tall ? off * (ah + gap + 40) : 0);
+    const cx = midX + (tall ? 0 : off * (aw + gap)) * zoom + pan[0], cy = midY + (tall ? off * (ah + gap + 40) : 0) * zoom + pan[1];
     const X = (g) => cx + (g[0] - C) * u, Y = (g) => cy + (g[1] - C) * u;
     const half = ((N + 1.3) * u) / 2;
-    tags.push({ x: cx, y: cy - half - 6 });
+    tags.push({ x: cx, y: Math.max(zoom > 1 ? 104 : 40, cy - half - 6) });
     ctx.fillStyle = '#131924';
     ctx.strokeStyle = '#232c3b';
     ctx.lineWidth = 1;
