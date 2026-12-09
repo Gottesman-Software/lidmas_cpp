@@ -1,0 +1,38 @@
+name: studio-engine
+
+# Checks that the WebAssembly engine committed in web/studio/engine gives the same failure counts
+# as a native build of lidmas_gkp, for every noise model and decoding algorithm the Studio offers.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/studio/**"
+      - "src/gkp_engine/**"
+      - ".github/workflows/studio-engine.yml"
+  pull_request:
+    paths:
+      - "web/studio/**"
+      - "src/gkp_engine/**"
+      - ".github/workflows/studio-engine.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    # macOS: the browser engine is built with libc++, whose random-number distributions differ
+    # from libstdc++'s, so the native side must use libc++ too for the samples to be the same.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Build the native engine
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DLIDMAS_WITH_PYMATCHING=ON
+          cmake --build build --target lidmas_gkp -j 4
+      - name: Browser engine equals native engine
+        run: node web/studio/engine/check.mjs "" "$PWD/build/lidmas_gkp"
+      - name: Drawn lattice agrees with the engine
+        run: node web/studio/engine/check_layout.mjs

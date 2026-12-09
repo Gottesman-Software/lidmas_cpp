@@ -6,9 +6,10 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildAnalysis, wireTooltips } from './analysis.js';
-import { loadEngine, liveShot, liveTrials } from './live.js';
+import { loadEngine, liveShot, liveTrials, decodeDrawn, ALGOS } from './live.js';
+import { createLab, MODELS, nativeLabCmd, labSetting, wilson } from './lab.js';
 import { DISTANCES, planarLayout } from './layout.js';
-import { draw2d } from './view2d.js';
+import { draw2d, modeAt } from './view2d.js';
 
 const $ = (id) => document.getElementById(id);
 const ENGINE_RELEASE = '1.3.0';                      // the LiDMaS+ release the engine was compiled from
@@ -26,7 +27,7 @@ const STEPS = [
 
 // ------------------------------------------------------------------------------- state
 let DOC, set, shot, layout;
-const state = { d: 5, sigma: 0.5, dec: 'analog', shot: 0, t: 0, playing: false, view: '3d', zoom2d: 1, pan2d: [0, 0] };
+const state = { d: 5, sigma: 0.5, dec: 'analog', shot: 0, t: 0, playing: false, view: '3d', zoom2d: 1, pan2d: [0, 0], noise: 'code_capacity', algo: 'mwpm' };
 
 // ------------------------------------------------------------------------------- three
 const canvas = $('view');
@@ -275,7 +276,7 @@ const failed = (dec) => shot.x['fail_' + dec] || shot.z['fail_' + dec];
 // ---------------------------------------------------------------- reproduce and download
 // The native engine draws the same samples for the same seed: one shot is the first shot of a
 // run, and a block of trials is the same run with more shots (1024 shots per sector per block).
-const nativeCmd = (d, sigma, shots, seed, dec) => `lidmas_gkp --d=${d} --sigma=${sigma} --shots=${shots} --decoder=${dec} --seed=${seed} --out=run.csv`;
+const nativeCmd = (d, sigma, shots, seed, dec, algo = 'mwpm') => `lidmas_gkp --d=${d} --sigma=${sigma} --shots=${shots} --decoder=${dec}${algo === 'mwpm' ? '' : ` --algo=${algo}`} --seed=${seed} --out=run.csv`;
 const bothDecs = (make) => decs().map(make).join('\n');
 function save(name, type, text) {
   const a = document.createElement('a');
@@ -289,7 +290,7 @@ function copyFrom(id, btn) {
   navigator.clipboard.writeText($(id).textContent).then(() => done(true), () => done(false));
 }
 function renderReproduce() {
-  $('cmd-shot').textContent = bothDecs((dec) => nativeCmd(set.d, set.sigma, 1, shot.seed, dec));
+  $('cmd-shot').textContent = shot.drawn ? 'A drawn pattern is not sampled from a seed, so there is no native command for it. It can be downloaded as JSON.' : bothDecs((dec) => nativeCmd(set.d, set.sigma, 1, shot.seed, dec));
   $('cmd-ref').textContent = bothDecs((dec) => nativeCmd(set.d, set.sigma, set.stats.hard.trials / 2, DOC.stat_seed, dec));
 }
 $('btn-copy-shot').onclick = (e) => copyFrom('cmd-shot', e.target);
@@ -308,8 +309,13 @@ $('btn-csv').onclick = () => {
   for (const q of DOC.sets) for (const dec of ['hard', 'analog']) line(q.custom ? 'browser' : 'reference', q, dec, q.stats[dec], DOC.stat_seed);
   for (const [key, r] of Object.entries(live)) {
     if (!r.done) continue;
-    const [d, sigma] = key.split('|').map(Number);
-    for (const dec of ['hard', 'analog']) { const [lo, hi] = wilson(r[dec], r.trials); line('live', { d, sigma }, dec, { trials: r.trials, failures: r[dec], rate: r[dec] / r.trials, lo, hi }, r.seed); }
+    const [d, sigma] = key.split('|').map(Number), algo = key.split('|')[2];
+    for (const dec of ['hard', 'analog']) { const [lo, hi] = wilson(r[dec], r.trials); line(algo === 'mwpm' ? 'live' : 'live_' + algo, { d, sigma }, dec, { trials: r.trials, failures: r[dec], rate: r[dec] / r.trials, lo, hi }, r.seed); }
+  }
+  if (lab) for (const r of lab.results) {
+    if (!r.done) continue;
+    const n = 2 * r.shots, k = r.fx + r.fz, [lo, hi] = wilson(k, n);
+    rows.push([`"${r.model} (${labSetting(r).replace(/"/g, '')}; ${r.algo})"`, r.d, r.a, r.decoder, r.shots, n, r.seed, k, k / n, lo, hi].join(','));
   }
   save('lidmas_rates.csv', 'text/csv', rows.join('\n') + '\n');
 };
@@ -325,9 +331,9 @@ function renderShotPanel() {
 }
 
 function renderOutcomes() {
-  const shown = state.t >= 4.5;
+  const shown = state.t >= 4.5 || !!draw;
   $('outcomes').innerHTML = ['hard', 'analog'].map((dec) => {
-    const res = !shown ? '<b class="wait">after the verdict</b>' : failed(dec) ? '<b class="bad">Logical error</b>' : '<b class="ok">Recovered</b>';
+    const res = draw && dec === 'analog' ? '<b class="wait">needs measured shifts</b>' : !shown ? '<b class="wait">after the verdict</b>' : failed(dec) ? '<b class="bad">Logical error</b>' : '<b class="ok">Recovered</b>';
     return `<div class="outcome ${decs().includes(dec) ? 'sel' : ''}"><small>${dec} decoder</small>${res}</div>`;
   }).join('');
   const two = boards.length > 1;
@@ -377,7 +383,15 @@ function renderStep() {
       ? 'Correction and error together form a chain across the code (red). The logical qubit was flipped.'
       : 'Every flip is either undone or closed into a harmless loop. All checks are quiet again.';
   }
-  $('caption').innerHTML = `<b>${i ? i + '. ' : ''}${title}</b><span>${text}</span>`;
+  if (draw) {
+    const where = ['x', 'z'].filter((s) => shot[s].fail_hard).map((s) => s.toUpperCase()).join(' and ');
+    const n = count(shot.x.k) + count(shot.z.k);
+    title = 'Your error pattern';
+    text = !n ? 'Click a data mode in the 2D view to place or remove a flip. The hard decoder (exact matching) answers at once.'
+      : where ? `${n} flip${n > 1 ? 's' : ''} placed. The decoder's correction (lines) completes a chain across the code with them: a logical ${where} error.`
+      : `${n} flip${n > 1 ? 's' : ''} placed. The decoder's correction (lines) undoes them or closes them into harmless loops: recovered.`;
+  }
+  $('caption').innerHTML = `<b>${i && !draw ? i + '. ' : ''}${title}</b><span>${text}</span>`;
   [...$('steps').children].forEach((li, k) => { li.className = k + 1 === i ? 'on' : k + 1 < i ? 'done' : ''; });
   $('scrub').value = state.t;
   $('btn-play').textContent = state.playing ? 'Pause' : state.t >= 5 ? 'Replay' : 'Play';
@@ -443,6 +457,7 @@ function openCustom() {
   dlg.showModal();
 }
 function applyCustom(v) {
+  exitDraw(false);
   const sameBoard = v.d === state.d && v.dec === state.dec;
   state.d = v.d; state.sigma = v.sigma; state.dec = v.dec;
   $('sel-d').value = v.d; $('sel-dec').value = v.dec;
@@ -490,9 +505,94 @@ cField('cancel').onclick = () => dlg.close();
 dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
 $('btn-custom').onclick = openCustom;
 
+// ------------------------------------------------------------- draw your own errors
+// The user places flips on the 2D board; the engine decodes that pattern (exact matching, uniform
+// weights). The timeline is held at the decoding step, where flips, fired checks and the
+// correction are all on show.
+let draw = null, geom2d = null;
+function redraw() {
+  shot = decodeDrawn(engine, state.d, draw.x, draw.z);
+  state.t = 4; state.playing = false;
+  buildMarks();
+  renderShotPanel();
+  renderStep.ready = true;
+  renderStep();
+}
+function enterDraw() {
+  if (draw) return;
+  const n = layout.data.length, was = state.dec;
+  draw = { x: new Float64Array(n), z: new Float64Array(n), brush: 'x', was };
+  if (was !== 'hard') { state.dec = 'hard'; $('sel-dec').value = 'hard'; buildBoards(was === 'both'); }
+  for (const id of ['sel-sigma', 'sel-dec', 'sel-shot']) $(id).disabled = true;
+  document.body.classList.add('drawing');
+  $('drawbar').hidden = false;
+  $('btn-draw').classList.add('on');
+  setView('2d');
+  redraw();
+}
+function exitDraw(reload = true) {
+  if (!draw) return;
+  const was = draw.was;
+  draw = null;
+  document.body.classList.remove('drawing');
+  $('drawbar').hidden = true;
+  $('btn-draw').classList.remove('on');
+  for (const id of ['sel-sigma', 'sel-dec', 'sel-shot']) $(id).disabled = false;
+  if (was !== 'hard') { state.dec = was; $('sel-dec').value = was; buildBoards(was === 'both'); }
+  if (reload) loadSet(false);
+}
+$('btn-draw').onclick = () => (draw ? exitDraw() : enterDraw());
+$('btn-draw-done').onclick = () => exitDraw();
+$('btn-draw-clear').onclick = () => { draw.x.fill(0); draw.z.fill(0); redraw(); };
+for (const b of ['x', 'z']) $('btn-brush-' + b).onclick = () => { draw.brush = b; $('btn-brush-x').classList.toggle('on', b === 'x'); $('btn-brush-z').classList.toggle('on', b === 'z'); };
+
+// ------------------------------------------------------------- noise models
+// Code capacity is played shot by shot. The other two decode a stack of measurement rounds and
+// are run for their statistics (lab.js).
+let lab = null;
+function setNoise(noise) {
+  exitDraw();
+  state.noise = noise;
+  const on = noise !== 'code_capacity';
+  document.body.classList.toggle('lab-mode', on);
+  $('lab').hidden = $('lab-side').hidden = !on;
+  for (const id of ['sel-d', 'sel-sigma', 'sel-dec', 'sel-shot']) $(id).disabled = on;
+  $('sel-noise').value = noise;
+  state.playing = false;
+  if (on) lab.show(noise); else { lab.stop(); resize(); }
+}
+$('sel-noise').onchange = (e) => setNoise(e.target.value);
+$('sel-algo').onchange = (e) => { state.algo = e.target.value; renderLive(); };
+
+// ------------------------------------------------------------- share link
+// A link that reopens the page on exactly what is on screen.
+function shareLink() {
+  const q = new URLSearchParams();
+  if (state.noise !== 'code_capacity') q.set('noise', state.noise);
+  else {
+    q.set('d', state.d);
+    q.set('dec', draw ? draw.was : state.dec);
+    if (draw) {
+      const on = (a) => [...a].map((v, i) => (v ? i : -1)).filter((i) => i >= 0).join(',');
+      q.set('draw', `x:${on(draw.x)};z:${on(draw.z)}`);
+    } else {
+      if (set.custom) { q.set('custom', 1); q.set('csigma', set.sigma); q.set('go', 1); } else q.set('sigma', set.sigma);
+      q.set('seed', shot.seed);
+      q.set('t', Math.round(state.t * 100) / 100);
+    }
+    if (state.view === '2d') q.set('view', '2d');
+    if (state.algo !== 'mwpm') q.set('algo', state.algo);
+  }
+  return `${location.origin}${location.pathname}?${q}`;
+}
+$('btn-share').onclick = (e) => {
+  const b = e.currentTarget, done = (ok) => { b.textContent = ok ? 'Link copied' : 'Copy failed'; setTimeout(() => { b.textContent = 'Share link'; }, 1400); };
+  navigator.clipboard.writeText(shareLink()).then(() => done(true), () => done(false));
+};
+
 function setT(t) { state.t = Math.min(5, Math.max(0, t)); renderStep(); }
 
-$('sel-d').onchange = (e) => { state.d = +e.target.value; layout = DOC.codes[state.d]; shot = null; renderStep.ready = false; buildBoards(); loadSet(); };
+$('sel-d').onchange = (e) => { exitDraw(false); state.d = +e.target.value; layout = DOC.codes[state.d]; shot = null; renderStep.ready = false; buildBoards(); loadSet(); };
 $('sel-sigma').onchange = (e) => { state.sigma = +e.target.value; loadSet(); };
 $('sel-dec').onchange = (e) => {
   const before = boards.length;
@@ -541,10 +641,19 @@ $('btn-zoom-in').onclick = () => zoomBy(1.25);
 $('btn-zoom-out').onclick = () => zoomBy(1 / 1.25);
 canvas2d.addEventListener('wheel', (e) => { e.preventDefault(); zoomBy(e.deltaY < 0 ? 1.1 : 1 / 1.1); }, { passive: false });
 let drag2d = null;
-canvas2d.addEventListener('pointerdown', (e) => { drag2d = [e.clientX - state.pan2d[0], e.clientY - state.pan2d[1]]; canvas2d.setPointerCapture(e.pointerId); });
+let down2d = null;
+canvas2d.addEventListener('pointerdown', (e) => { down2d = [e.clientX, e.clientY]; drag2d = [e.clientX - state.pan2d[0], e.clientY - state.pan2d[1]]; canvas2d.setPointerCapture(e.pointerId); });
 canvas2d.addEventListener('pointermove', (e) => { if (drag2d) state.pan2d = [e.clientX - drag2d[0], e.clientY - drag2d[1]]; });
-canvas2d.addEventListener('pointerup', () => { drag2d = null; });
-canvas2d.addEventListener('dblclick', () => { state.zoom2d = 1; state.pan2d = [0, 0]; });
+canvas2d.addEventListener('pointerup', (e) => {
+  drag2d = null;
+  if (!draw || !down2d || Math.hypot(e.clientX - down2d[0], e.clientY - down2d[1]) > 4) return;      // a drag, not a click
+  const box = canvas2d.getBoundingClientRect();
+  const i = modeAt(layout, geom2d, e.clientX - box.left, e.clientY - box.top);
+  if (i < 0) return;
+  draw[draw.brush][i] = draw[draw.brush][i] ? 0 : 1;
+  redraw();
+});
+canvas2d.addEventListener('dblclick', () => { if (!draw) { state.zoom2d = 1; state.pan2d = [0, 0]; } });
 $('btn-3d').onclick = () => setView('3d');
 $('btn-2d').onclick = () => setView('2d');
 
@@ -566,7 +675,8 @@ function openAnalysis() {
   boards.forEach(apply);
   composer.render();
   const stepName = STEPS[Math.min(5, Math.ceil(state.t - 1e-9))][0];
-  reportBody.innerHTML = buildAnalysis({ DOC, set, shot, shotIndex: state.shot, snapshot: (state.view === '2d' ? canvas2d : canvas).toDataURL('image/jpeg', 0.9), stepName });
+  const labRows = lab.results.filter((r) => r.done).map((r) => { const [lo, hi] = wilson(r.fx + r.fz, 2 * r.shots); return { ...r, lo, hi, name: MODELS[r.model].name, setting: labSetting(r) }; });
+  reportBody.innerHTML = buildAnalysis({ DOC, set, shot, shotIndex: state.shot, labRows, snapshot: (state.view === '2d' ? canvas2d : canvas).toDataURL('image/jpeg', 0.9), stepName });
   report.hidden = false;
   document.body.classList.add('reporting');
   report.scrollTop = 0;
@@ -620,47 +730,45 @@ function firstShots(s) {
   if (k > 0) s.shots.unshift(...s.shots.splice(k, 1));
 }
 function wilsonStat(failures, trials) { const [lo, hi] = wilson(failures, trials); return { failures, trials, rate: failures / trials, lo, hi }; }
+const liveKey = () => set.d + '|' + set.sigma + '|' + state.algo;
+const algoName = (a) => ALGOS.find(([k]) => k === a)[1];
 const live = {};                                    // live trial results per "d|sigma"
-const wilson = (k, n) => {
-  const z = 1.959963984540054, p = k / n, den = 1 + (z * z) / n;
-  const c = (p + (z * z) / (2 * n)) / den, hw = (z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) / den;
-  return [Math.max(0, c - hw), Math.min(1, c + hw)];
-};
 function renderLive() {
   const box = $('live');
-  const r = live[set.d + '|' + set.sigma];
+  const r = live[liveKey()];
   let html = '';
   if (r) {
     const row = (dec) => {
       const k = r[dec], [lo, hi] = wilson(k, r.trials);
-      return `<div class="stat sel"><div class="row"><span>MWPM, ${dec}</span><span class="val">${k ? pct(k / r.trials) : '< ' + pct(hi)}</span></div><div class="ci">${k ? pct(lo) + ' – ' + pct(hi) : 'no failures seen'} · ${k.toLocaleString()} failures</div></div>`;
+      return `<div class="stat sel"><div class="row"><span>${state.algo === 'mwpm' ? 'MWPM' : algoName(state.algo)}, ${dec}</span><span class="val">${k ? pct(k / r.trials) : '< ' + pct(hi)}</span></div><div class="ci">${k ? pct(lo) + ' – ' + pct(hi) : 'no failures seen'} · ${k.toLocaleString()} failures</div></div>`;
     };
-    html = `<p class="note">${r.trials.toLocaleString()} trials per decoder${r.done ? `, ${r.seconds.toFixed(1)} s${r.seconds > 0.05 ? `, ${Math.round((2 * r.trials) / r.seconds).toLocaleString()} decodes per second` : ''}` : ' so far…'} (seed ${r.seed})</p>${row('hard')}${row('analog')}${r.done ? `<pre class="cmd" style="margin-top:8px">${['hard', 'analog'].map((dec) => nativeCmd(set.d, set.sigma, r.trials / 2, r.seed, dec)).join('\n')}</pre>` : ''}`;
+    html = `<p class="note">${r.trials.toLocaleString()} trials per decoder${r.done ? `, ${r.seconds.toFixed(1)} s${r.seconds > 0.05 ? `, ${Math.round((2 * r.trials) / r.seconds).toLocaleString()} decodes per second` : ''}` : ' so far…'} (seed ${r.seed})</p>${row('hard')}${row('analog')}${r.done ? `<pre class="cmd" style="margin-top:8px">${['hard', 'analog'].map((dec) => nativeCmd(set.d, set.sigma, r.trials / 2, r.seed, dec, state.algo)).join('\n')}</pre>` : ''}`;
   } else {
-    html = '<p class="note">Sample and decode fresh trials at this setting, here in the browser.</p>';
+    html = `<p class="note">Sample and decode fresh trials at this setting, here in the browser${state.algo === 'mwpm' ? '' : `, with ${algoName(state.algo).toLowerCase()} in place of exact matching`}.</p>`;
   }
   const busy = run && !run.done;
   box.innerHTML = html + `<div class="live-actions"><button id="btn-trials" ${busy ? 'disabled' : ''}>${busy ? 'Running…' : r ? 'Run again' : 'Run 20,480 live trials'}</button></div>`;
   $('btn-trials').onclick = startTrials;
 }
 function startTrials() {
-  const seed = Math.floor(Math.random() * 1e9), key = set.d + '|' + set.sigma;
+  const seed = Math.floor(Math.random() * 1e9), key = liveKey(), algo = state.algo;
   const r = (live[key] = { hard: 0, analog: 0, trials: 0, seed, done: false, seconds: 0 });
   const mine = (run = { done: false }), d = set.d, sigma = set.sigma, t0 = performance.now();
   let block = 0;
   const step = () => {
     if (run !== mine) return;                       // superseded by a newer run
-    const c = liveTrials(engine, d, sigma, seed, block++);
+    const c = liveTrials(engine, d, sigma, seed, block++, algo);
     r.hard += c.hard; r.analog += c.analog; r.trials += c.trials;
     r.seconds = (performance.now() - t0) / 1000;
     if (block >= 10) { r.done = mine.done = true; }
-    if (set.d === d && set.sigma === sigma) renderLive();
+    if (liveKey() === key) renderLive();
     if (!mine.done) setTimeout(step, 0);
   };
   renderLive();
   setTimeout(step, 0);
 }
 function newLiveShot() {
+  exitDraw(false);
   const seed = Math.floor(Math.random() * 1e9);
   set.shots.push(liveShot(engine, set.d, set.sigma, seed));
   state.shot = set.shots.length - 1;
@@ -680,6 +788,7 @@ function frame(now) {
   }
   if (state.view === '2d') {
     const at = draw2d(canvas2d, { layout, shot, decs: decs(), t: state.t, sqrtPi: DOC.sqrt_pi, zoom: state.zoom2d, pan: state.pan2d });
+    geom2d = at.geom;
     boards.forEach((b, k) => { b.tag.style.transform = `translate(-50%, -100%) translate(${at[k].x}px, ${at[k].y}px)`; });
   } else {
     if (shot) boards.forEach(apply);
@@ -723,10 +832,19 @@ Promise.all([fetch('data/rates.json').then((r) => r.json()), loadEngine()]).then
   if (+q.get('zoom') > 0) zoomBy(+q.get('zoom'));
   resize();
   $('loading').remove();
+  lab = createLab({ engine, distances: DISTANCES, root: $('lab'), side: $('lab-side') });
+  fillSelect($('sel-algo'), ALGOS, state.algo);
+  if (ALGOS.some(([k]) => k === q.get('algo'))) { state.algo = q.get('algo'); $('sel-algo').value = state.algo; renderLive(); }
+  if (MODELS[q.get('noise')]) { setNoise(q.get('noise')); if (q.has('labrun')) lab.run(); }
+  if (q.has('draw')) {                               // ?draw=x:3,7;z:12  (mode indices), for scripted checks and shared links
+    enterDraw();
+    for (const part of q.get('draw').split(';')) { const [s, list] = part.split(':'); if (draw[s] && list) list.split(',').forEach((i) => { if (+i >= 0 && +i < draw[s].length) draw[s][+i] = 1; }); }
+    redraw();
+  }
   if (q.has('trials')) startTrials();
   if (q.has('analysis') && !q.has('go')) openAnalysis();
   if (q.has('go')) applyCustom.then = () => { if (q.has('t')) setT(+q.get('t')); if (q.has('analysis')) openAnalysis(); };
-  if (q.has('custom')) { openCustom(); if (+q.get('csigma') > 0) { cField('sigma').value = q.get('csigma'); customInfo(); if (q.has('go')) $('custom-form').requestSubmit(); } }
-  window.__lidmas = { state, setT, openAnalysis, newLiveShot, startTrials };          // for scripted checks
+  if (q.has('custom')) { openCustom(); if (+q.get('seed') >= 1) cField('seed').value = Math.floor(+q.get('seed')); if (+q.get('csigma') > 0) { cField('sigma').value = q.get('csigma'); customInfo(); if (q.has('go')) $('custom-form').requestSubmit(); } }
+  window.__lidmas = { state, setT, openAnalysis, newLiveShot, startTrials, shareLink };          // for scripted checks
   requestAnimationFrame(frame);
 }).catch((err) => { $('loading').textContent = 'Could not start the engine: ' + err.message; });

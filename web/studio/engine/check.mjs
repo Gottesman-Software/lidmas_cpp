@@ -57,5 +57,41 @@ if (gkp) {
   }
   console.log(`2. ${same}/${n} runs give the same failure counts as the native lidmas_gkp engine`);
 }
+
+// 3. the other noise models and decoding algorithms, against the native engine binary
+if (gkp) {
+  const dir = mkdtempSync(join(tmpdir(), 'lg-'));
+  const ALGO = { mwpm: 0, uf: 1, bp: 2, bpm: 3 };
+  const run = (model, d, a, b, rounds, seed, blocks, analog, algo) => {
+    let fx = 0, fz = 0, shots = 0;
+    for (let k = 0; k < blocks; k++) {
+      const p = E._lg_run(model, d, a, b, rounds, seed, k, analog, ALGO[algo]) >> 3;
+      fx += E.HEAPF64[p]; fz += E.HEAPF64[p + 1]; shots += E.HEAPF64[p + 3];
+    }
+    return { counts: `${fx} ${fz}`, shots };
+  };
+  const cases = [
+    ['code capacity, union-find, hard', [0, 5, 0.5, 0, 0, 7, 4, 0, 'uf'], ['--d=5', '--sigma=0.5', '--decoder=hard', '--algo=uf']],
+    ['code capacity, union-find, analog', [0, 5, 0.5, 0, 0, 7, 4, 1, 'uf'], ['--d=5', '--sigma=0.5', '--decoder=analog', '--algo=uf']],
+    ['code capacity, BP, analog', [0, 5, 0.45, 0, 0, 7, 4, 1, 'bp'], ['--d=5', '--sigma=0.45', '--decoder=analog', '--algo=bp']],
+    ['code capacity, BP + matching, hard', [0, 7, 0.5, 0, 0, 7, 4, 0, 'bpm'], ['--d=7', '--sigma=0.5', '--decoder=hard', '--algo=bpm']],
+    ['phenomenological, d = 3', [1, 3, 0.42, 0.42, 0, 5, 2, 0, 'mwpm'], ['--noise=phenomenological', '--d=3', '--sigma=0.42']],
+    ['phenomenological, d = 5, σ_meas, 3 rounds', [1, 5, 0.4, 0.3, 3, 5, 2, 0, 'mwpm'], ['--noise=phenomenological', '--d=5', '--sigma=0.4', '--sigma-meas=0.3', '--rounds=3']],
+    ['phenomenological, d = 5, union-find', [1, 5, 0.4, 0.4, 0, 5, 1, 0, 'uf'], ['--noise=phenomenological', '--d=5', '--sigma=0.4', '--algo=uf']],
+    ['circuit level, d = 3, analog', [2, 3, 0.15, 0.15, 0, 9, 4, 1, 'mwpm'], ['--noise=circuit_level', '--d=3', '--sigma-gkp=0.15', '--sigma=0.15', '--decoder=analog']],
+    ['circuit level, d = 5, hard', [2, 5, 0.14, 0.1, 0, 9, 2, 0, 'mwpm'], ['--noise=circuit_level', '--d=5', '--sigma-gkp=0.14', '--sigma=0.1', '--decoder=hard']],
+    ['circuit level, d = 3, analog, union-find', [2, 3, 0.16, 0, 0, 9, 4, 1, 'uf'], ['--noise=circuit_level', '--d=3', '--sigma-gkp=0.16', '--sigma=0', '--decoder=analog', '--algo=uf']],
+  ];
+  let same = 0;
+  cases.forEach(([name, args, flags], i) => {
+    const mine = run(...args), out = join(dir, `m_${i}.csv`);
+    execFileSync(gkp, [...flags, `--shots=${mine.shots}`, `--seed=${args[5]}`, `--out=${out}`], { stdio: 'pipe' });
+    const rows = readFileSync(out, 'utf8').trim().split('\n'), head = rows[0].split(','), row = rows[1].split(',');
+    const ref = [row[head.indexOf('fail_x')], row[head.indexOf('fail_z')]].join(' ');
+    if (ref === mine.counts) same++; else fail(`${name}: engine ${ref}, wasm ${mine.counts}`);
+    console.log(`   ${name}: ${mine.shots} shots/sector, failures x z: ${mine.counts}`);
+  });
+  console.log(`3. ${same}/${cases.length} runs of the other noise models and algorithms match the native lidmas_gkp engine`);
+}
 console.log(bad ? `${bad} check(s) FAILED` : 'all checks passed');
 process.exit(bad ? 1 : 0);

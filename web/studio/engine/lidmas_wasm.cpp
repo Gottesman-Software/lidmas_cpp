@@ -6,9 +6,10 @@
 //
 //   lg_shot   one shot, both sectors, decoded hard and analog; returns the
 //             shifts, syndromes and the corrections themselves
-//   lg_stats  blocks of 1024 shots, counted exactly as runSector() in
-//             lidmas_gkp.cpp does (same seeding, same sampling order), so the
-//             failure counts equal the native engine's for the same arguments
+//   lg_stats  blocks of 1024 code-capacity shots, run by the native runSector()
+//   lg_run    one block of any noise model (code capacity, phenomenological,
+//             circuit level) and algorithm, run by the native functions
+//   lg_decode decode an error pattern supplied by the caller
 //
 // Build: web/studio/engine/build.sh
 #include <cmath>
@@ -22,6 +23,14 @@
 #include "gkp_decoders.h"
 #include "gkp_planar.h"
 
+// The native engine itself, compiled into this file: the same functions the
+// lidmas_gkp binary runs (runSector, runPhenomSector, runPoint), not copies.
+#define main lidmas_gkp_native_main
+#include "lidmas_gkp.cpp"
+#undef main
+#include "gkp_phenom.cpp"
+#include "gkp_circuit.cpp"
+
 #ifdef __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
 #else
@@ -32,21 +41,29 @@ using namespace lidmas_gkp;
 
 namespace {
 
-constexpr int kBlock = 1024;
-
-// Kept identical to flipProbability() in src/gkp_engine/lidmas_gkp.cpp.
-double flipProbability(double r, double sigma) {
-    double num = 0.0, den = 0.0;
-    const double inv = 1.0 / (2.0 * sigma * sigma);
-    const double ref = r * r * inv;
-    for (int m = -6; m <= 6; ++m) {
-        const double x = r + m * kSqrtPi;
-        const double w = std::exp(ref - x * x * inv);
-        den += w;
-        if (m & 1) num += w;
+// One block of a native run. The native loops hand out blocks of shots to MPI
+// ranks (gkp_mpi.h: rank r of p owns blocks r, r + p, ...). Posing as rank
+// `block` of `block + 1` makes a native function run exactly that one block,
+// with its own seeding and sampling order, so a sum over blocks 0..B-1 equals
+// the native run with B full blocks of shots.
+struct OneBlock {
+    explicit OneBlock(int block) {
+        detail::mpiRankRef() = block;
+        detail::mpiSizeRef() = block + 1;
     }
-    return num / den;
-}
+    ~OneBlock() {
+        detail::mpiRankRef() = 0;
+        detail::mpiSizeRef() = 1;
+    }
+};
+
+struct CircuitPoint {
+    Layout L;
+    Record widths;
+};
+std::map<std::string, std::unique_ptr<CircuitPoint>> g_circuit;
+double g_run[4];
+std::vector<double> g_in;
 
 struct Ctx {
     PlanarCode code;
@@ -167,49 +184,106 @@ EMSCRIPTEN_KEEPALIVE double* lg_shot(int d, double sigma, double seed) {
 // sampled as runSector() does for sigma-point 0. Returns {fail_x, fail_z}.
 EMSCRIPTEN_KEEPALIVE double* lg_stats(int d, double sigma, double seed, int block0, int nblocks, int analog) {
     Ctx& c = ctx(d);
+    g_fail[0] = g_fail[1] = 0.0;
+    for (int b = block0; b < block0 + nblocks; ++b) {
+        OneBlock one(b);
+        const long long shots = static_cast<long long>(b + 1) * kBlock;
+        const uint64_t sd = static_cast<uint64_t>(seed);
+        g_fail[0] += runSector(c.code.x_errors, c.code.n, sigma, analog != 0, Algo::MWPM, 30, sd, d, 0, 0, shots, 1).fail;
+        g_fail[1] += runSector(c.code.z_errors, c.code.n, sigma, analog != 0, Algo::MWPM, 30, sd, d, 0, 1, shots, 1).fail;
+    }
+    return g_fail;
+}
+
+// One block of any noise model and decoding algorithm, run by the native
+// functions. Returns {fail_x, fail_z, non-converged BP runs, shots per sector}.
+//   model 0  code capacity:     a = sigma;                    1024 shots per block
+//   model 1  phenomenological:  a = sigma, b = sigma_meas,
+//                               rounds (<= 0 means d); hard;  4096 shots per block
+//   model 2  circuit level:     a = sigma_gkp, b = sigma;      256 shots per block
+//   algo     0 mwpm, 1 uf, 2 bp, 3 bpm
+EMSCRIPTEN_KEEPALIVE double* lg_run(int model, int d, double a, double b, int rounds, double seed, int block,
+                                    int analog, int algo) {
+    const uint64_t sd = static_cast<uint64_t>(seed);
+    const Algo al = algo == 1 ? Algo::UF : algo == 2 ? Algo::BP : algo == 3 ? Algo::BPM : Algo::MWPM;
+    g_run[0] = g_run[1] = g_run[2] = g_run[3] = 0.0;
+    OneBlock one(block);
+    if (model == 0) {
+        Ctx& c = ctx(d);
+        const long long shots = static_cast<long long>(block + 1) * kBlock;
+        const SectorCounts x = runSector(c.code.x_errors, c.code.n, a, analog != 0, al, 30, sd, d, 0, 0, shots, 1);
+        const SectorCounts z = runSector(c.code.z_errors, c.code.n, a, analog != 0, al, 30, sd, d, 0, 1, shots, 1);
+        g_run[0] = x.fail; g_run[1] = z.fail; g_run[2] = x.nonconv + z.nonconv; g_run[3] = kBlock;
+    } else if (model == 1) {
+        Ctx& c = ctx(d);
+        const int r = rounds > 0 ? rounds : d;
+        const long long shots = static_cast<long long>(block + 1) * kPhenomBlock;
+        const double pd = singleModeLogicalError(a), pmv = singleModeLogicalError(b);
+        const PhenomCounts x = runPhenomSector(c.code.x_errors, r, pd, pmv, al, 30, sd, d, 0, 0, shots, 1);
+        const PhenomCounts z = runPhenomSector(c.code.z_errors, r, pd, pmv, al, 30, sd, d, 0, 1, shots, 1);
+        g_run[0] = x.fail; g_run[1] = z.fail; g_run[2] = x.nonconv + z.nonconv; g_run[3] = kPhenomBlock;
+    } else {
+        const int blk = 256;
+        const std::string key = std::to_string(d) + "|" + std::to_string(a) + "|" + std::to_string(b);
+        auto& p = g_circuit[key];
+        if (!p) {
+            p = std::make_unique<CircuitPoint>();
+            p->L = buildLayout(d, "br_tl");
+            p->widths = exactWidths(p->L, a, b);
+        }
+        const long long shots = static_cast<long long>(block + 1) * blk;
+        const PointCounts pc = runPoint(p->L, p->widths, a, b, analog != 0, Weights::LLR, al, 30, sd, 0, shots, blk, 1);
+        g_run[0] = pc.fx; g_run[1] = pc.fz; g_run[2] = pc.nonconv; g_run[3] = blk;
+    }
+    return g_run;
+}
+
+// Decode an error pattern supplied by the caller instead of a sampled one.
+// lg_in(d) returns a buffer of 2n doubles: X flips (q shifts) then Z flips,
+// one 0/1 per data mode. lg_decode(d) returns the layout of lg_shot. A drawn
+// pattern has no measured residuals, so the weights are uniform and the
+// "analog" columns repeat the hard decoder.
+EMSCRIPTEN_KEEPALIVE double* lg_in(int d) {
+    g_in.assign(2 * static_cast<size_t>(ctx(d).code.n), 0.0);
+    return g_in.data();
+}
+EMSCRIPTEN_KEEPALIVE double* lg_decode(int d) {
+    Ctx& c = ctx(d);
     const int n = c.code.n;
     const SectorGraph* gs[2] = {&c.code.x_errors, &c.code.z_errors};
-    std::vector<uint8_t> syn(gs[0]->num_checks);
-    std::vector<double> w(n);
+    const int m = gs[0]->num_checks;
+    g_out.assign(2 * (5 * n + m + 2), 0.0);
+    if (g_in.size() != 2 * static_cast<size_t>(n)) return g_out.data();
+    const std::vector<double> uniform(n, 1.0);
+    std::vector<uint8_t> syn(m), corr;
     std::vector<uint64_t> events;
     for (int s = 0; s < 2; ++s) {
         const SectorGraph& g = *gs[s];
-        GraphDecoder& dec = analog ? *c.analog[s] : *c.hard[s];
-        long long fail = 0;
-        for (int b = block0; b < block0 + nblocks; ++b) {
-            std::mt19937_64 rng(blockSeed(static_cast<uint64_t>(seed), d, 0, b, s));
-            std::normal_distribution<double> gauss(0.0, sigma);
-            for (int shot = 0; shot < kBlock; ++shot) {
-                std::fill(syn.begin(), syn.end(), 0);
-                int actual = 0;
-                for (int q = 0; q < n; ++q) {
-                    const double xi = gauss(rng);
-                    const double k = std::nearbyint(xi / kSqrtPi);
-                    const uint8_t f = static_cast<uint8_t>(std::llabs(static_cast<long long>(k)) & 1LL);
-                    if (analog) {
-                        const double p = std::clamp(flipProbability(xi - k * kSqrtPi, sigma), 1e-12, 0.5);
-                        w[q] = std::log((1.0 - p) / p);
-                    }
-                    if (f) {
-                        syn[g.u[q]] ^= 1;
-                        if (g.v[q] >= 0) syn[g.v[q]] ^= 1;
-                        actual ^= g.logical[q];
-                    }
-                }
-                events.clear();
-                for (int ci = 0; ci < g.num_checks; ++ci)
-                    if (syn[ci]) events.push_back(static_cast<uint64_t>(ci));
-                int predicted = 0;
-                if (!events.empty()) {
-                    if (analog) dec.setWeights(w);
-                    predicted = dec.decode(events);
-                }
-                if (predicted != actual) ++fail;
+        double* o = g_out.data() + s * (5 * n + m + 2);
+        std::fill(syn.begin(), syn.end(), 0);
+        for (int q = 0; q < n; ++q) {
+            const int f = g_in[s * n + q] != 0.0;
+            o[q] = f;
+            o[2 * n + q] = 0.5;
+            if (f) {
+                syn[g.u[q]] ^= 1;
+                if (g.v[q] >= 0) syn[g.v[q]] ^= 1;
             }
         }
-        g_fail[s] = static_cast<double>(fail);
+        events.clear();
+        for (int ci = 0; ci < m; ++ci) {
+            o[5 * n + ci] = syn[ci];
+            if (syn[ci]) events.push_back(static_cast<uint64_t>(ci));
+        }
+        correction(c.el[s], uniform, events, corr);
+        int fail = 0;
+        for (int q = 0; q < n; ++q) {
+            o[3 * n + q] = o[4 * n + q] = corr[q];
+            if (g.logical[q]) fail ^= (g_in[s * n + q] != 0.0) ^ corr[q];
+        }
+        o[5 * n + m] = o[5 * n + m + 1] = fail;
     }
-    return g_fail;
+    return g_out.data();
 }
 
 }  // extern "C"
