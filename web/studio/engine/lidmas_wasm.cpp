@@ -399,6 +399,65 @@ EMSCRIPTEN_KEEPALIVE double* lg_decode(int d) {
     return g_out.data();
 }
 
+
+// The other decoders on one code-capacity shot, for the comparison view. lg_in4(d) returns a
+// buffer of 4n doubles: X flips, Z flips (0/1 per data mode), then the flip probability of every
+// mode in each sector (used as weights log((1 - p) / p) when `analog` is set, else uniform).
+// lg_compare(d, algo, analog, sigma) returns per sector: corr[n], fail, nonconv (1 if belief propagation
+// did not converge). The engine's decoders report one observable, so each mode's correction bit
+// is read by decoding once with that mode alone as the observable; the verdict is the engine's
+// own decode with the logical operator as the observable.
+EMSCRIPTEN_KEEPALIVE double* lg_in4(int d) {
+    g_in.assign(4 * static_cast<size_t>(ctx(d).code.n), 0.0);
+    return g_in.data();
+}
+EMSCRIPTEN_KEEPALIVE double* lg_compare(int d, int algo_id, int analog, double sigma) {
+    Ctx& c = ctx(d);
+    const int n = c.code.n;
+    const SectorGraph* gs[2] = {&c.code.x_errors, &c.code.z_errors};
+    const int m = gs[0]->num_checks;
+    const Algo algo = algo_id == 1 ? Algo::UF : algo_id == 2 ? Algo::BP : algo_id == 3 ? Algo::BPM : Algo::MWPM;
+    g_out.assign(2 * (static_cast<size_t>(n) + 2), 0.0);
+    if (g_in.size() != 4 * static_cast<size_t>(n)) return g_out.data();
+    std::vector<uint8_t> syn(m);
+    std::vector<uint64_t> events;
+    std::vector<double> w(n);
+    // hard weights as in runSector(): uniform, and for belief propagation the log-likelihood
+    // ratio of the single-mode flip probability at this sigma
+    const double p0 = std::clamp(singleModeLogicalError(sigma), 1e-15, 0.5);
+    const double hard_w = (algo == Algo::BP || algo == Algo::BPM) ? std::log((1 - p0) / p0) : 1.0;
+    for (int s = 0; s < 2; ++s) {
+        const SectorGraph& g = *gs[s];
+        double* o = g_out.data() + s * (n + 2);
+        std::fill(syn.begin(), syn.end(), 0);
+        int logical_flips = 0;
+        for (int q = 0; q < n; ++q) {
+            const double p = std::clamp(g_in[(2 + s) * n + q], 1e-12, 0.5);
+            w[q] = analog ? std::log((1.0 - p) / p) : hard_w;
+            if (g_in[s * n + q] != 0.0) {
+                syn[g.u[q]] ^= 1;
+                if (g.v[q] >= 0) syn[g.v[q]] ^= 1;
+                if (g.logical[q]) logical_flips ^= 1;
+            }
+        }
+        events.clear();
+        for (int ci = 0; ci < m; ++ci)
+            if (syn[ci]) events.push_back(static_cast<uint64_t>(ci));
+        GraphDecoder verdict(c.el[s], algo, w, false);
+        o[n] = verdict.decode(events) ^ logical_flips;
+        o[n + 1] = verdict.nonConverged() ? 1.0 : 0.0;
+        if (events.empty()) continue;
+        EdgeList one = c.el[s];
+        for (int q = 0; q < n; ++q) {
+            std::fill(one.obs.begin(), one.obs.end(), 0);
+            one.obs[q] = 1;
+            GraphDecoder dec(one, algo, w, false);
+            o[q] = dec.decode(events);
+        }
+    }
+    return g_out.data();
+}
+
 }  // extern "C"
 
 #ifdef LIDMAS_NATIVE_CHECK

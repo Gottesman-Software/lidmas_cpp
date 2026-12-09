@@ -73,3 +73,18 @@ export function phenomShot(E, d, sigma, sigmaMeas, rounds, seed) {
   };
   return { d, sigma, sigmaMeas, rounds: R, layers: L, seed, x: sector(0), z: sector(1) };
 }
+
+// The other decoders on one code-capacity shot (see lg_compare in engine/lidmas_wasm.cpp).
+// Returns { x: { corr, fail, nonconv }, z: ... } for one algorithm. `sigma` is the noise level of
+// the shot; with hard weights it sets the uniform prior of belief propagation, as in the engine.
+export function compareDecoder(E, d, shot, algo, analog, sigma) {
+  const n = E._lg_modes(d), p = E._lg_in4(d) >> 3;
+  for (const [i, s] of ['x', 'z'].entries()) {
+    E.HEAPF64.set(shot[s].k.map((k) => Math.abs(k) % 2), p + i * n);
+    E.HEAPF64.set(shot[s].p, p + (2 + i) * n);
+  }
+  const base = E._lg_compare(d, ALGOS.findIndex(([k]) => k === algo), analog ? 1 : 0, sigma) >> 3;
+  const sector = (i) => { const o = Array.from(E.HEAPF64.subarray(base + i * (n + 2), base + (i + 1) * (n + 2))); return { corr: o.slice(0, n), fail: o[n], nonconv: o[n + 1] }; };
+  return { x: sector(0), z: sector(1) };
+}
+

@@ -1,3 +1,4 @@
+import { thresholdNote } from './threshold.js';
 // Analysis report for the LiDMaS+ live decoder: plots and tables built from the shot on screen
 // and the reference rates, shown in an overlay and printable to PDF.
 
@@ -196,7 +197,40 @@ function rateTable(DOC, set) {
 }
 
 // ------------------------------------------------------------------------------------- report
-export function buildAnalysis({ DOC, set, shot, shotIndex, snapshot, stepName, labRows = [] }) {
+// The other two noise models: their reference charts with the fitted thresholds, and the
+// phenomenological shot on screen when the report was opened.
+function modelSections(models, labRows) {
+  if (!models) return '';
+  const sym = (m) => (m === 'phenomenological' ? 'σ' : 'σ_gkp');
+  let n = 7, out = '';
+  if (models.figures.length) {
+    out += `<section>
+    <h2>${n++}. Other noise models: reference rates and thresholds</h2>
+    <p class="lead">Logical error rate against noise for the phenomenological model (data and measurement noise equal, d noisy rounds) and the circuit-level model (gate noise equal to σ_gkp), from native engine runs. Lines are code distances, fainter for small codes. The dashed line is the fitted threshold.</p>
+    ${models.figures.map((f) => { const e = models.thr[f.m + '|' + f.dec]; return `<h3>${esc(f.name)}, ${f.dec} weights <small>(${models.trials[f.m].toLocaleString()} trials per point)</small></h3>${f.svg}${e ? `<p class="note">${thresholdNote(e, sym(f.m))}</p>` : ''}`; }).join('')}
+  </section>`;
+  }
+  if (models.rounds) {
+    const { shot: sh, chains, image } = models.rounds;
+    const res = (s) => (sh[s].fail ? '<b class="bad">Logical error</b>' : '<b class="ok">Recovered</b>');
+    const cell = (s) => `<tr><td>${s.toUpperCase()} sector</td><td>${res(s)}</td><td class="num">${chains[s].harmless}</td><td class="num">${chains[s].logical}</td></tr>`;
+    out += `<section>
+    <h2>${n++}. Phenomenological shot: the rounds view</h2>
+    <p class="lead">One shot at d = ${sh.d}, σ = ${sh.sigma}, σ_meas = ${sh.sigmaMeas}, ${sh.rounds} noisy rounds and one perfect round, seed ${sh.seed}. Each plane is a round; the thick lines are the matching through space and time. “Left over” is what remains when the correction is added to the real errors: closed loops do nothing, a chain from one edge of the code to the opposite one is a logical error.</p>
+    ${image ? `<figure class="tall"><img src="${image}" alt="Rounds view of the phenomenological shot"></figure>` : ''}
+    <table><thead><tr><th>Sector</th><th>Outcome</th><th>Left over: harmless loops</th><th>Left over: chains across the code</th></tr></thead><tbody>${cell('x')}${cell('z')}</tbody></table>
+    <p class="note">Natively: <code>lidmas_gkp --noise=phenomenological --d=${sh.d} --sigma=${sh.sigma} --sigma-meas=${sh.sigmaMeas}${sh.rounds !== sh.d ? ` --rounds=${sh.rounds}` : ''} --shots=1 --seed=${sh.seed} --out=run.csv</code></p>
+  </section>`;
+  }
+  if (labRows.length) out += `<section>
+    <h2>${n++}. Other noise models, run in this session</h2>
+    <p class="lead">Phenomenological and circuit-level runs made on this page. Each can be repeated in the native engine with the same seed.</p>
+    ${labTable(labRows)}
+  </section>`;
+  return out;
+}
+
+export function buildAnalysis({ DOC, set, shot, shotIndex, snapshot, stepName, labRows = [], models = null }) {
   const h = set.stats.hard, a = set.stats.analog;
   const val = (st) => (st.failures ? pct(st.rate) : '< ' + pct(st.hi));
   const gain = h.failures && a.failures ? (h.rate / a.rate).toFixed(1) + '×' : 'n/a';
@@ -232,6 +266,7 @@ export function buildAnalysis({ DOC, set, shot, shotIndex, snapshot, stepName, l
     <h2>2. All distances together: the threshold</h2>
     <p class="lead">Every code distance on one plot, fainter for small codes and stronger for large ones; the thick line is this run's distance. Where the noise is low, larger codes make fewer logical errors; where it is high, they make more. The lines cross near the threshold. Points with no failure in ${h.trials.toLocaleString()} trials are left out.</p>
     ${thresholdChart(DOC, set)}
+    ${models ? ['hard', 'analog'].map((dec) => (models.thr['code_capacity|' + dec] ? `<p class="note">MWPM, ${dec}. ${thresholdNote(models.thr['code_capacity|' + dec])}</p>` : '')).join('') : ''}
   </section>
 
   <section>
@@ -262,11 +297,7 @@ export function buildAnalysis({ DOC, set, shot, shotIndex, snapshot, stepName, l
     ${rateTable(DOC, set)}
   </section>
 
-  ${labRows.length ? `<section>
-    <h2>7. Other noise models, run in this session</h2>
-    <p class="lead">Phenomenological and circuit-level runs made on this page. Each can be repeated in the native engine with the same seed.</p>
-    ${labTable(labRows)}
-  </section>` : ''}
+  ${modelSections(models, labRows)}
 
   <footer class="a-foot">Shots and error rates: the LiDMaS+ C++ engine compiled to WebAssembly (<code>${esc(DOC.engine)}</code>); its failure counts equal the native engine's for the same seed. Error rates: ${h.trials.toLocaleString()} trials per decoder and setting, statistics seed ${esc(DOC.stat_seed)}, Wilson 95% intervals. Report generated ${when}.</footer>`;
 }

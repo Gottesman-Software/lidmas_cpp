@@ -185,7 +185,7 @@ label.inline { margin-bottom: 10px; }
 .lab-result { padding: 12px 0; border-top: 1px solid var(--line); }
 .lab-result:first-of-type { border-top: 0; padding-top: 0; }
 .lab-title { font-weight: 600; margin-bottom: 2px; }
-.lab-mode .controls label:not(:nth-child(2)), .lab-mode .rail section:not(.labside):not(.about), .lab-mode .transport > *, .lab-mode .stage-tools, .lab-mode .hint, .lab-mode .caption, .lab-mode .tag { display: none; }
+.lab-mode .controls label:not(:nth-child(2)), .lab-mode .rail section:not(.labside):not(.about):not(.tour), .lab-mode .transport > *, .lab-mode .stage-tools, .lab-mode .hint, .lab-mode .caption, .lab-mode .tag { display: none; }
 .lab-mode .transport { min-height: 0; padding: 0; border-top: 0; }
 @media (max-width: 620px) { .lab-card form { grid-template-columns: 1fr; } }
 .live-actions { margin-top: 8px; } .live-actions button { width: 100%; } button:disabled { opacity: .6; cursor: default; }
@@ -268,3 +268,26 @@ body.reporting { overflow: hidden; }
   .analysis section { margin-top: 14px; padding-top: 12px; }
   .analysis figure img { max-height: 95mm; width: auto; max-width: 100%; }
 }
+
+.viewseg.slice { align-items: center; }
+.viewseg.slice input { width: 110px; margin: 0 8px 0 2px; }
+.lab-view .stage-tools { flex-wrap: wrap; justify-content: flex-end; left: 14px; }
+.cmp { display: grid; grid-template-columns: 1fr 40px 40px 96px; gap: 6px; align-items: baseline; width: 100%; text-align: left; padding: 6px 8px; border: 1px solid transparent; border-radius: 7px; background: none; color: var(--text); font: inherit; font-size: 12.5px; }
+.cmp.head { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; padding-bottom: 2px; }
+button.cmp { cursor: pointer; border-color: var(--line); margin-bottom: 5px; background: var(--panel2); }
+button.cmp:hover, button.cmp.sel { border-color: var(--sel-line); }
+.cmp b.ok { color: var(--ok); } .cmp b.bad { color: var(--bad); } .cmp small { color: var(--muted); display: block; }
+.cmp span:last-child { color: var(--muted); }
+.analysis .refchart { --chart-bg: var(--a-panel); --chart-grid: var(--a-grid); --text: var(--a-ink); --muted: var(--a-muted); max-width: 640px; }
+.analysis h3 small { font-weight: 400; color: var(--a-muted); }
+.note.thr b { color: var(--text); }
+.rail section.tour { position: sticky; top: 4px; z-index: 4; background: var(--panel2); border: 1px solid var(--sel-line); border-radius: 10px; padding: 12px 14px; margin: 6px 0 14px; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); }
+.tour[hidden] { display: none; }
+.tour-head { display: flex; justify-content: space-between; align-items: center; } .tour-head small { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+.tour-x { border: 0; background: none; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; padding: 0 2px; }
+.tour h2 { margin: 6px 0 6px; font-size: 15px; text-transform: none; letter-spacing: 0; color: var(--text); } .tour p { margin: 0 0 10px; font-size: 13px; line-height: 1.5; }
+.tour-nav { display: flex; justify-content: space-between; gap: 8px; } .tour-nav button { min-width: 84px; }
+.tour-focus { outline: 2px solid var(--sel-line); outline-offset: 6px; border-radius: 8px; }
+.tour-btn.on { border-color: var(--sel-line); }
+.analysis figure.tall img { max-height: 560px; width: auto; max-width: 100%; display: block; margin: 0 auto; }
+@media (max-width: 900px) { .rail section.tour { position: fixed; top: auto; left: 10px; right: 10px; bottom: 10px; margin: 0; z-index: 40; max-height: 46vh; overflow-y: auto; } .tour-focus { scroll-margin-top: 12px; } }

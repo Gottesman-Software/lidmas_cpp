@@ -2,6 +2,7 @@
 // circuit level). These run the native engine functions in the browser, block by block; there is
 // no shot animation for them.
 import { ALGOS, runBlock, phenomShot } from './live.js';
+import { thresholdNote } from './threshold.js';
 import { createStack } from './stack.js';
 import { onTheme } from './theme.js';
 
@@ -47,7 +48,7 @@ export function labSetting(r) {
 
 // Reference rates of a model as a threshold plot: one line per distance (faint = small), the
 // current distance thick. `rows` are { d, s, k, n } with k failures in n trials.
-function refChart(rows, d0, s0, color, xlabel) {
+function refChart(rows, d0, s0, color, xlabel, sth = null) {
   const W = 560, H = 230, top = 12, bottom = 40, left = 52, right = 46, pw = W - left - right, ph = H - top - bottom;
   const ds = [...new Set(rows.map((r) => r.d))].sort((a, b) => a - b), ss = [...new Set(rows.map((r) => r.s))].sort((a, b) => a - b);
   const step = ss[1] - ss[0], x = (v) => left + pw * ((v - ss[0] + step / 2) / (ss[ss.length - 1] - ss[0] + step));
@@ -56,6 +57,7 @@ function refChart(rows, d0, s0, color, xlabel) {
   for (const t of [1e-4, 1e-3, 1e-2, 1e-1]) out += `<line x1="${left}" x2="${left + pw}" y1="${y(t)}" y2="${y(t)}" stroke="var(--chart-grid)"/><text x="${left - 7}" y="${y(t) + 3.5}" text-anchor="end" class="rt">${t * 100} %</text>`;
   for (const v of ss) out += `<text x="${x(v)}" y="${top + ph + 15}" text-anchor="middle" class="rt">${String(+v.toFixed(3)).replace(/^0/, '')}</text>`;
   if (ss.includes(s0)) out += `<rect x="${x(s0) - 9}" y="${top}" width="18" height="${ph}" fill="var(--text)" opacity=".07"/>`;
+  if (sth !== null && sth > ss[0] - step / 2 && sth < ss[ss.length - 1] + step / 2) out += `<line x1="${x(sth)}" x2="${x(sth)}" y1="${top}" y2="${top + ph}" stroke="var(--text)" stroke-dasharray="3 3" opacity=".55"><title>Fitted threshold: ${xlabel} = ${sth.toFixed(4)}</title></line><text x="${x(sth) - 5}" y="${top + ph - 6}" text-anchor="end" class="rl">threshold</text>`;
   const labels = [];
   ds.forEach((d, j) => {
     const cur = d === d0, op = cur ? 1 : (0.22 + 0.78 * (j / Math.max(1, ds.length - 1))).toFixed(2);
@@ -76,13 +78,13 @@ function refChart(rows, d0, s0, color, xlabel) {
   return `<svg viewBox="0 0 ${W} ${H}" class="refchart" role="img" aria-label="Reference logical error rates against noise, one line per code distance">${out}</svg>`;
 }
 
-export function createLab({ engine, distances, root, side, layoutOf, refs }) {
+export function createLab({ engine, distances, root, side, layoutOf, refs, thr = {} }) {
   const results = [];                               // newest first
   let model = 'phenomenological', job = null;
   root.innerHTML = `<div class="lab-grid" id="lab-grid">
     <div class="lab-view" id="lab-view">
       <canvas id="stack"></canvas>
-      <div class="stage-tools"><div class="viewseg"><button id="st-x" class="on" title="Show the X-flip sector">X</button><button id="st-z" class="on" title="Show the Z-flip sector">Z</button><button id="st-err" class="on" title="Show what really happened: the flips and wrong outcomes the decoder cannot see">Hidden errors</button></div><div class="viewseg zoom"><button id="st-out" aria-label="Zoom out">−</button><button id="st-in" aria-label="Zoom in">+</button></div></div>
+      <div class="stage-tools"><div class="viewseg"><button id="st-x" class="on" title="Show the X-flip sector">X</button><button id="st-z" class="on" title="Show the Z-flip sector">Z</button><button id="st-err" class="on" title="Show what really happened: the flips and wrong outcomes the decoder cannot see">Hidden errors</button><button id="st-rest" title="After decoding, show only what is left when the correction is added to the real errors: harmless loops (thin) and chains across the code (thick, red)">Leftover only</button></div><div class="viewseg slice"><button id="st-slice" title="Show three rounds at a time, to see inside a tall stack">Slice</button><input type="range" id="st-slice-at" min="0" max="1" step="1" value="0" aria-label="Round shown" hidden></div><div class="viewseg zoom"><button id="st-out" aria-label="Zoom out">−</button><button id="st-in" aria-label="Zoom in">+</button></div></div>
       <div class="caption" id="stack-caption"></div>
       <div class="stack-bar"><button id="st-play" class="primary">Play</button><input type="range" id="st-scrub" min="0" max="1" step="0.01" value="0" aria-label="Rounds"><button id="st-new" class="live">New shot</button></div>
     </div>
@@ -90,7 +92,7 @@ export function createLab({ engine, distances, root, side, layoutOf, refs }) {
   </div>`;
   const formRoot = root.querySelector('#lab-form');
   const stack = createStack(root.querySelector('#stack'));
-  const view = { shot: null, t: 0, playing: false, last: 0 };
+  const view = { shot: null, t: 0, playing: false, last: 0, slice: false, rest: false };
   onTheme(() => stack.retheme());
   const tEnd = () => (view.shot ? view.shot.layers + 1 : 1);
 
@@ -98,7 +100,17 @@ export function createLab({ engine, distances, root, side, layoutOf, refs }) {
     const sh = view.shot, L = sh.layers, t = view.t;
     const sum = (rows) => rows.reduce((n, r) => n + r.reduce((a, v) => a + v, 0), 0);
     let title, text;
-    if (t < L) {
+    const piece = (k, one, many) => `${k} ${k === 1 ? one : many}`;
+    const rest = () => { const c = stack.chains(); return ['x', 'z'].map((s) => `${s.toUpperCase()}: ${piece(c[s].harmless, 'harmless loop', 'harmless loops')}, ${piece(c[s].logical, 'chain', 'chains')} across the code`).join(' · '); };
+    if (view.slice) {
+      const at = +$('st-slice-at').value, a = Math.max(0, at - 1) + 1, b = Math.min(L - 1, at + 1) + 1;
+      title = `Rounds ${a} to ${b} of ${L}`;
+      text = view.rest ? `What is left in these rounds when the correction is added to the real errors. ${rest()} in the whole shot.` : 'Three rounds of the stack with their part of the matching. Move the slider beside “Slice” to walk through the rounds.';
+    } else if (t >= L && view.rest) {
+      const bad = ['x', 'z'].filter((s) => sh[s].fail).map((s) => s.toUpperCase()).join(' and ');
+      title = bad ? `Logical ${bad} error` : 'Recovered';
+      text = `Only what is left when the correction is added to the real errors. Thin pieces are closed loops and do nothing; a thick red piece runs from one edge of the code to the opposite one and flips the logical. ${rest()}.`;
+    } else if (t < L) {
       const l = Math.min(L, Math.floor(t) + 1);
       title = `Round ${l} of ${L}${l === L ? ' (the final, perfect round)' : ''}`;
       text = 'Each plane is one round of syndrome measurement. A check lights up when its outcome differs from the round before: a detection event. Discs are the data flips that happened; white bars are outcomes that were read wrongly. The decoder sees only the lit checks.';
@@ -118,6 +130,9 @@ export function createLab({ engine, distances, root, side, layoutOf, refs }) {
     stack.build(layoutOf(v.d), view.shot);
     view.t = 0; view.playing = play;
     $('st-scrub').max = tEnd();
+    $('st-slice-at').max = view.shot.layers - 1;
+    if (+$('st-slice-at').value > view.shot.layers - 1) $('st-slice-at').value = view.shot.layers - 1;
+    stack.setSlice(view.slice, +$('st-slice-at').value);
     stackCaption();
     renderResults();
   }
@@ -134,6 +149,9 @@ export function createLab({ engine, distances, root, side, layoutOf, refs }) {
   $('st-play').onclick = () => { if (view.t >= tEnd()) view.t = 0; view.playing = !view.playing; stackCaption(); };
   $('st-scrub').oninput = (e) => { view.playing = false; view.t = +e.target.value; stackCaption(); };
   $('st-new').onclick = () => { if ($('lab-shot')) $('lab-shot').click(); };
+  $('st-rest').onclick = (e) => { view.rest = !view.rest; e.currentTarget.classList.toggle('on', view.rest); stack.setShow('leftover', view.rest); if (view.rest && !view.slice && view.t < view.shot.layers) { view.playing = false; view.t = tEnd(); } stackCaption(); };
+  $('st-slice').onclick = (e) => { view.slice = !view.slice; e.currentTarget.classList.toggle('on', view.slice); $('st-slice-at').hidden = !view.slice; view.playing = false; stack.setSlice(view.slice, +$('st-slice-at').value); stackCaption(); };
+  $('st-slice-at').oninput = (e) => { stack.setSlice(true, +e.target.value); stackCaption(); };
   for (const [id, k] of [['st-x', 'x'], ['st-z', 'z'], ['st-err', 'errors']]) $(id).onclick = (e) => { const on = !e.currentTarget.classList.contains('on'); e.currentTarget.classList.toggle('on', on); stack.setShow(k, on); };
   $('st-in').onclick = () => stack.zoom(1.25);
   $('st-out').onclick = () => stack.zoom(1 / 1.25);
@@ -183,11 +201,13 @@ export function createLab({ engine, distances, root, side, layoutOf, refs }) {
     const rows = R.rows.filter((r) => !r.decoder || r.decoder === v.decoder).map((r) => ({ d: r.d, s: r.s, k: r.fx + r.fz, n: 2 * R.shots }));
     const here = rows.find((r) => r.d === v.d && r.s === v.a && (model === 'circuit_level' ? v.b === v.a : v.b === v.a && (!v.rounds || v.rounds === v.d)));
     const [lo, hi] = here ? wilson(here.k, here.n) : [0, 0];
+    const est = thr[model + '|' + (model === 'phenomenological' ? 'hard' : v.decoder)], sym = model === 'phenomenological' ? 'σ' : 'σ_gkp';
     const what = model === 'phenomenological' ? 'σ_meas = σ and d noisy rounds, hard weights' : `gate noise σ = σ_gkp, ${v.decoder} weights`;
     return `<div class="lab-ref">
       <h3>Reference rates (native engine)</h3>
       <p class="note">${what}, exact matching. ${(2 * R.shots).toLocaleString()} trials per point, seed ${refs.seed}. Lines are code distances, fainter for small codes; they cross near the threshold. Points with no failure are left out.</p>
-      ${refChart(rows, v.d, v.a, model === 'circuit_level' && v.decoder === 'analog' ? 'var(--analog)' : 'var(--hard)', model === 'phenomenological' ? 'σ' : 'σ_gkp')}
+      ${refChart(rows, v.d, v.a, model === 'circuit_level' && v.decoder === 'analog' ? 'var(--analog)' : 'var(--hard)', model === 'phenomenological' ? 'σ' : 'σ_gkp', est ? est.sth : null)}
+      ${est ? `<p class="note thr">${thresholdNote(est, sym)}</p>` : ''}
       <p class="note">${here ? `At this setting: ${here.k ? `${pct(here.k / here.n)} (${pct(lo)} to ${pct(hi)})` : `no failure, below ${pct(hi)}`}.` : 'Your current setting is not a point of this table; run trials to measure it.'}${rows.some((r) => r.d === v.d) ? '' : ` The table stops at d = ${Math.max(...rows.map((r) => r.d))}.`}</p>
     </div>`;
   }
@@ -259,9 +279,19 @@ export function createLab({ engine, distances, root, side, layoutOf, refs }) {
 
   return {
     results,
+    // the reference chart of a model, for the report
+    refFigure(m, decoder) { const R = refs && refs[m]; if (!R) return ''; const rows = R.rows.filter((r) => !r.decoder || r.decoder === decoder).map((r) => ({ d: r.d, s: r.s, k: r.fx + r.fz, n: 2 * R.shots })), e = thr[m + '|' + decoder], v = values[m]; return refChart(rows, v.d, v.a, decoder === 'analog' ? 'var(--analog)' : 'var(--hard)', m === 'phenomenological' ? 'σ' : 'σ_gkp', e ? e.sth : null); },
+    refTrials: (m) => (refs && refs[m] ? 2 * refs[m].shots : 0),
+    shot: () => view.shot,
+    chains: () => stack.chains(),
     show(m, seed) { model = m; renderForm(); if (m === 'phenomenological' && (!view.shot || seed)) showShot(seed || 3, !!seed); renderResults(); },
     view, setT(t) { view.playing = false; view.t = Math.min(tEnd(), Math.max(0, t)); stackCaption(); },
     snapshot: () => (model === 'phenomenological' && view.shot ? stack.snapshot(view.t) : null),
+    // leftover-only and slice, for shared links
+    replay() { if (view.shot) { view.t = 0; view.playing = true; stackCaption(); } },
+    setRest(on) { if (view.rest !== !!on) $('st-rest').click(); },
+    setSlice(at) { if (!view.slice) $('st-slice').click(); $('st-slice-at').value = at; $('st-slice-at').oninput({ target: $('st-slice-at') }); },
+    sliceAt: () => (view.slice ? +$('st-slice-at').value : null),
     stop() { job = null; },
     run: start,
   };

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LiDMaS+ Studio</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0f17'/%3E%3Cpath d='M6 11h20M6 21h20M11 6v20M21 6v20' stroke='%232b3648' stroke-width='1.6'/%3E%3Ccircle cx='11' cy='11' r='3.2' fill='%23ff6a1a'/%3E%3Ccircle cx='21' cy='21' r='3.2' fill='%232f7dff'/%3E%3Cpath d='M11 11 21 21' stroke='%23e8edf5' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">
 { "imports": {
@@ -39,6 +40,7 @@
       <svg class="i-moon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M20.4 14.2A8.6 8.6 0 0 1 9.8 3.6a.6.6 0 0 0-.8-.7 9.8 9.8 0 1 0 12.1 12.1.6.6 0 0 0-.7-.8z" fill="currentColor"/></svg>
       <svg class="i-sun" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="4.4" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3 7 7M17 17l1.7 1.7M18.7 5.3 17 7M7 17l-1.7 1.7"/></g></svg>
     </button>
+    <button id="btn-tour" class="analysis-btn tour-btn" title="A short guided walk through this page">Tour</button>
     <button id="btn-analysis" class="analysis-btn">Analysis</button>
   </header>
 
@@ -57,15 +59,16 @@
 
   <aside class="rail">
     <section class="labside" id="lab-side" hidden></section>
-    <section>
+    <section id="sec-shot">
       <h2>This shot</h2>
       <dl class="kv" id="shot-kv"></dl>
       <div class="outcomes" id="outcomes"></div>
     </section>
-    <section>
+    <section id="sec-rates">
       <h2>Logical error rate (reference run)</h2>
       <p class="note" id="stat-note"></p>
       <div id="stats"></div>
+      <p class="note thr" id="thr-note"></p>
       <p class="note limits">Code-capacity noise: independent Gaussian shifts on the data modes, ideal syndrome measurement. A trial is one sector (X or Z) of one shot. Rates below about 0.02 % show as no failures at this number of trials.</p>
     </section>
     <section>
@@ -73,13 +76,19 @@
       <label class="inline">Algorithm<select id="sel-algo"></select></label>
       <div id="live"></div>
     </section>
-    <section>
+    <section id="sec-compare">
+      <h2>Compare decoders on this shot</h2>
+      <p class="note" id="compare-note">The same fired checks, decoded by each algorithm in the engine.</p>
+      <div id="compare"></div>
+      <div class="live-actions"><button id="btn-compare">Compare the four decoders</button></div>
+    </section>
+    <section id="sec-verify">
       <h2>Verify this code</h2>
       <p class="note">Check, in this browser, that the lattice on screen is the code it claims to be and that the decoder corrects what it must.</p>
       <div id="verify"></div>
       <div class="live-actions"><button id="btn-verify">Run the checks</button></div>
     </section>
-    <section>
+    <section id="sec-repro">
       <h2>Reproduce natively</h2>
       <p class="note">The same seed gives the same outcome in the native engine. This shot is the first shot of:</p>
       <pre class="cmd" id="cmd-shot"></pre>
