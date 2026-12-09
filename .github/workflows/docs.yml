@@ -47,6 +47,13 @@ jobs:
           cp web/studio/index.html web/studio/style.css web/studio/*.js site/studio/
           cp -R web/studio/data site/studio/data
           cp web/studio/engine/lidmas_engine.js web/studio/engine/lidmas_engine.wasm site/studio/engine/
+          # Tag every script and style reference with this commit, so a browser never mixes
+          # files from two deploys (live.js passes the same tag on to the engine files).
+          V="${GITHUB_SHA::10}"
+          sed -i -E "s#(from '\./[a-z0-9_]+\.js)'#\1?v=${V}'#g" site/studio/*.js
+          sed -i -E "s#(src=\"app\.js|href=\"style\.css)\"#\1?v=${V}\"#g" site/studio/index.html
+          grep -q "app.js?v=${V}" site/studio/index.html
+          grep -q "live.js?v=${V}" site/studio/app.js
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

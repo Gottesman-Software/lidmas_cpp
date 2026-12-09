@@ -20,8 +20,8 @@
       <label>Code<select id="sel-d"></select></label>
       <label>Noise model<select id="sel-noise">
         <option value="code_capacity">Code capacity</option>
-        <option disabled>Phenomenological (native engine only)</option>
-        <option disabled>Circuit level (native engine only)</option>
+        <option value="phenomenological">Phenomenological</option>
+        <option value="circuit_level">Circuit level</option>
       </select></label>
       <label>GKP noise<select id="sel-sigma"></select></label>
       <label>Decoder<select id="sel-dec">
@@ -38,12 +38,17 @@
     <canvas id="view"></canvas>
     <canvas id="view2d" hidden></canvas>
     <div class="caption" id="caption"></div>
-    <div class="stage-tools"><div class="viewseg zoom" aria-label="Zoom"><button id="btn-zoom-out" aria-label="Zoom out" title="Zoom out">−</button><button id="btn-zoom-in" aria-label="Zoom in" title="Zoom in">+</button></div><div class="viewseg" role="tablist" aria-label="View"><button id="btn-3d" class="on" role="tab">3D</button><button id="btn-2d" role="tab">2D</button></div></div>
+    <div class="stage-tools"><div class="viewseg"><button id="btn-draw" title="Place your own errors and watch the decoder respond">Draw errors</button></div><div class="viewseg zoom" aria-label="Zoom"><button id="btn-zoom-out" aria-label="Zoom out" title="Zoom out">−</button><button id="btn-zoom-in" aria-label="Zoom in" title="Zoom in">+</button></div><div class="viewseg" role="tablist" aria-label="View"><button id="btn-3d" class="on" role="tab">3D</button><button id="btn-2d" role="tab">2D</button></div></div>
     <div class="hint" id="hint">Drag to rotate · scroll to zoom</div>
+    <div class="drawbar" id="drawbar" hidden>
+      <div class="draw-row"><div class="viewseg"><button id="btn-brush-x" class="on">X flip</button><button id="btn-brush-z">Z flip</button></div><button id="btn-draw-clear">Clear</button><button id="btn-draw-done" class="primary">Done</button></div>
+    </div>
+    <div class="lab" id="lab" hidden></div>
     <div class="loading" id="loading">Loading the engine…</div>
   </main>
 
   <aside class="rail">
+    <section class="labside" id="lab-side" hidden></section>
     <section>
       <h2>This shot</h2>
       <dl class="kv" id="shot-kv"></dl>
@@ -57,6 +62,7 @@
     </section>
     <section>
       <h2>Live engine</h2>
+      <label class="inline">Algorithm<select id="sel-algo"></select></label>
       <div id="live"></div>
     </section>
     <section>
@@ -98,6 +104,7 @@
       <button id="btn-next" title="Next step">▶</button>
       <button id="btn-shot" class="live">New live shot</button>
       <button id="btn-custom" title="Choose your own distance, noise level and seed">Custom run</button>
+      <button id="btn-share" title="Copy a link that reopens exactly this view">Share link</button>
     </div>
     <ol class="steps" id="steps">
       <li>Noise</li><li>GKP rounding</li><li>Syndrome</li><li>Decoding</li><li>Verdict</li>

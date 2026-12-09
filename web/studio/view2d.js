@@ -17,6 +17,17 @@ function touching(layout) {
   return layout.touch;
 }
 
+// The data mode under a point of the canvas (CSS pixels), or -1. `geom` is what draw2d last returned.
+export function modeAt(layout, geom, x, y) {
+  if (!geom) return -1;
+  for (const b of geom.boards) {
+    const gx = (x - b.cx) / geom.u + geom.C, gy = (y - b.cy) / geom.u + geom.C;
+    const i = layout.data.findIndex((g) => Math.abs(g[0] - gx) <= 0.5 && Math.abs(g[1] - gy) <= 0.5);
+    if (i >= 0) return i;
+  }
+  return -1;
+}
+
 // Draws every board and returns where each board's name tag goes: [{ x, y }] in CSS pixels.
 export function draw2d(cv, { layout, shot, decs, t, sqrtPi, zoom = 1, pan = [0, 0] }) {
   const dpr = Math.min(devicePixelRatio || 1, 2), w = cv.clientWidth, h = cv.clientHeight;
@@ -34,7 +45,7 @@ export function draw2d(cv, { layout, shot, decs, t, sqrtPi, zoom = 1, pan = [0, 
   const e = [0, 1, 2, 3, 4].map((k) => ease(t - k));
   const pulse = 0.75 + 0.25 * Math.sin(performance.now() / 180);
   const touch = touching(layout);
-  const tags = [];
+  const tags = [], geom = { u, C, boards: [] };       // geom: where each board sits, for hit-testing
 
   decs.forEach((dec, k) => {
     const off = nb > 1 ? k - 0.5 : 0;
@@ -42,6 +53,7 @@ export function draw2d(cv, { layout, shot, decs, t, sqrtPi, zoom = 1, pan = [0, 
     const X = (g) => cx + (g[0] - C) * u, Y = (g) => cy + (g[1] - C) * u;
     const half = ((N + 1.3) * u) / 2;
     tags.push({ x: cx, y: Math.max(zoom > 1 ? 104 : 40, cy - half - 6) });
+    geom.boards.push({ cx, cy });
     ctx.fillStyle = '#131924';
     ctx.strokeStyle = '#232c3b';
     ctx.lineWidth = 1;
@@ -130,5 +142,6 @@ export function draw2d(cv, { layout, shot, decs, t, sqrtPi, zoom = 1, pan = [0, 
     });
     ctx.globalAlpha = 1;
   });
+  tags.geom = geom;
   return tags;
 }

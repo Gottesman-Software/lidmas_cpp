@@ -38,7 +38,7 @@ xargs -P 8 -n 1 "$OBJ/cc1.sh" < "$OBJ/sources.txt"
 
 em++ $FLAGS -I"$STIM/src" -I"$PM" -I"$ROOT/src/gkp_engine" "$HERE/lidmas_wasm.cpp" "$OBJ"/*.o \
   -sMODULARIZE=1 -sEXPORT_ES6=1 -sENVIRONMENT=web,worker,node -sALLOW_MEMORY_GROWTH=1 \
-  -sEXPORTED_FUNCTIONS=_lg_modes,_lg_checks,_lg_shot,_lg_stats \
+  -sEXPORTED_FUNCTIONS=_lg_modes,_lg_checks,_lg_shot,_lg_stats,_lg_run,_lg_in,_lg_decode \
   -sEXPORTED_RUNTIME_METHODS=HEAPF64 \
   -o "$HERE/lidmas_engine.js"
 ls -l "$HERE/"

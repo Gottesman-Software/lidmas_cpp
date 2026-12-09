@@ -68,6 +68,53 @@ function rateChart(DOC, set) {
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Logical error rate against GKP noise for each code distance">${out}</svg>`;
 }
 
+// ------------------------------------------------------------- all distances together
+// One panel per decoder, one line per code distance (faint = small, strong = large). Below the
+// threshold the larger codes sit lower; above it they sit higher; the lines cross in between.
+function thresholdChart(DOC, set) {
+  const ds = Object.keys(DOC.codes).map(Number);
+  const W = 880, H = 300, top = 34, bottom = 44, left = 64, gap = 26;
+  const pw = (W - left - 8 - gap) / 2, ph = H - top - bottom;
+  const lo = Math.log10(3e-5), hi = Math.log10(0.6);
+  const y = (v) => top + ph * (1 - (Math.log10(Math.min(0.6, Math.max(3e-5, v))) - lo) / (hi - lo));
+  const sigmas = [...new Set(DOC.sets.filter((q) => !q.custom).map((q) => q.sigma))].sort((a, b) => a - b);
+  const s0 = sigmas[0] - 0.02, s1 = sigmas[sigmas.length - 1] + 0.045;
+  let out = '';
+  DECS.forEach((dec, k) => {
+    const x0 = left + k * (pw + gap), x = (s) => x0 + pw * ((s - s0) / (s1 - s0));
+    out += `<rect class="panel" x="${x0}" y="${top}" width="${pw}" height="${ph}"/>`;
+    for (const t of [1e-4, 1e-3, 1e-2, 1e-1]) {
+      out += `<line class="grid" x1="${x0}" x2="${x0 + pw}" y1="${y(t)}" y2="${y(t)}"/>`;
+      if (k === 0) out += `<text class="tick" x="${x0 - 7}" y="${y(t) + 3.5}" text-anchor="end">${t * 100} %</text>`;
+    }
+    sigmas.forEach((s) => { out += `<text class="tick" x="${x(s)}" y="${top + ph + 15}" text-anchor="middle">${s.toFixed(2).slice(1)}</text>`; });
+    out += `<text class="ptitle cur" x="${x0}" y="${top - 9}">MWPM, ${dec}</text>`;
+    ds.forEach((d, j) => {
+      const op = (0.22 + 0.78 * (j / (ds.length - 1))).toFixed(2), cur = d === set.d;
+      const pts = DOC.sets.filter((q) => q.d === d && !q.custom && q.stats[dec].failures).map((q) => ({ s: q.sigma, st: q.stats[dec] }));
+      if (!pts.length) return;
+      out += `<path class="ln ${dec}" style="opacity:${cur ? 1 : op};stroke-width:${cur ? 3 : 1.6}" d="${pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.s).toFixed(1)} ${y(p.st.rate).toFixed(1)}`).join('')}"/>`;
+      pts.forEach((p) => {
+        const tip = `d = ${d}, σ = ${p.s.toFixed(2)}, ${dec}: ${pct(p.st.rate)} (95%: ${pct(p.st.lo)} to ${pct(p.st.hi)})`;
+        out += `<circle class="pt ${dec}" style="opacity:${cur ? 1 : op}" cx="${x(p.s)}" cy="${y(p.st.rate)}" r="${cur ? 4 : 3}" data-tip="${esc(tip)}"/>`;
+      });
+      if (j === 0 || j === ds.length - 1 || cur) { const e = pts[0]; out += `<text class="dlabel" x="${x(e.s)}" y="${y(e.st.rate) + (j === 0 ? -9 : 17)}" text-anchor="middle">d = ${d}</text>`; }
+    });
+  });
+  out += `<text class="axis" x="${left + (W - left - 8) / 2}" y="${H - 6}" text-anchor="middle">GKP noise σ</text>`;
+  out += `<text class="axis" transform="translate(11 ${top + ph / 2}) rotate(-90)" text-anchor="middle">Logical error rate</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Logical error rate against GKP noise, all code distances overlaid, one panel per decoder">${out}</svg>`;
+}
+
+// Runs of the other noise models made in this session.
+function labTable(rows) {
+  const body = rows.map((r) => {
+    const n = 2 * r.shots, k = r.fx + r.fz;
+    return `<tr><td>${esc(r.name)}</td><td>${esc(r.setting)}</td><td>${esc(r.decoder)}, ${esc(r.algo)}</td><td class="num">${n.toLocaleString()}</td><td class="num">${k.toLocaleString()}</td><td class="num">${k ? `${pct(k / n)} <small>(${pct(r.lo)} to ${pct(r.hi)})</small>` : `&lt; ${pct(r.hi)}`}</td><td class="num">${r.seed}</td></tr>`;
+  }).join('');
+  return `<table><thead><tr><th>Noise model</th><th>Setting</th><th>Decoder</th><th>Trials</th><th>Failures</th><th>Logical error rate (95% interval)</th><th>Seed</th></tr></thead><tbody>${body}</tbody></table>`;
+}
+
 // ---------------------------------------------------------------- where this shot's shifts landed
 function shiftChart(DOC, set, shot, s) {
   const W = 430, H = 210, top = 14, bottom = 40, left = 34, right = 8;
@@ -149,7 +196,7 @@ function rateTable(DOC, set) {
 }
 
 // ------------------------------------------------------------------------------------- report
-export function buildAnalysis({ DOC, set, shot, shotIndex, snapshot, stepName }) {
+export function buildAnalysis({ DOC, set, shot, shotIndex, snapshot, stepName, labRows = [] }) {
   const h = set.stats.hard, a = set.stats.analog;
   const val = (st) => (st.failures ? pct(st.rate) : '< ' + pct(st.hi));
   const gain = h.failures && a.failures ? (h.rate / a.rate).toFixed(1) + '×' : 'n/a';
@@ -182,21 +229,27 @@ export function buildAnalysis({ DOC, set, shot, shotIndex, snapshot, stepName })
   </section>
 
   <section>
-    <h2>2. This shot: what each decoder did</h2>
+    <h2>2. All distances together: the threshold</h2>
+    <p class="lead">Every code distance on one plot, fainter for small codes and stronger for large ones; the thick line is this run's distance. Where the noise is low, larger codes make fewer logical errors; where it is high, they make more. The lines cross near the threshold. Points with no failure in ${h.trials.toLocaleString()} trials are left out.</p>
+    ${thresholdChart(DOC, set)}
+  </section>
+
+  <section>
+    <h2>3. This shot: what each decoder did</h2>
     <p class="lead">Both decoders received the same fired checks. “Left over” counts the modes still wrong after the correction; a logical error means that leftover forms a chain across the code, otherwise it is a harmless closed loop.</p>
     ${shotTable(shot)}
     ${snapshot ? `<figure><img src="${snapshot}" alt="Lattice view of this shot"><figcaption>Lattice view at the “${esc(stepName)}” step.</figcaption></figure>` : ''}
   </section>
 
   <section>
-    <h2>3. This shot: where the shifts landed</h2>
+    <h2>4. This shot: where the shifts landed</h2>
     <p class="lead">Each mode's raw shift before rounding. Shifts past the dashed lines (half a cell) come back one grid point off and become flips. The curve is the count expected from the noise level.</p>
     <div class="legend-row"><span><i class="sw keep"></i>no flip</span><span><i class="sw x"></i>X flip</span><span><i class="sw z"></i>Z flip</span><span><i class="sw curve"></i>expected</span><span><i class="sw cut"></i>rounding boundary</span></div>
     <div class="pair"><div><h3>Position q</h3>${shiftChart(DOC, set, shot, 'x')}</div><div><h3>Momentum p</h3>${shiftChart(DOC, set, shot, 'z')}</div></div>
   </section>
 
   <section>
-    <h2>4. This shot: the modes the analog decoder trusted least</h2>
+    <h2>5. This shot: the modes the analog decoder trusted least</h2>
     <p class="lead">The flip probability the analog decoder gives each mode, from how close its shift sat to the cell edge. Coloured bars really did flip. The hard decoder sees none of this.</p>
     <div class="pair">
       <div><h3>X sector</h3>${trust.x.svg}<p class="note">${trustNote('x')}</p></div>
@@ -205,9 +258,15 @@ export function buildAnalysis({ DOC, set, shot, shotIndex, snapshot, stepName })
   </section>
 
   <section>
-    <h2>5. All noise levels at this distance</h2>
+    <h2>6. All noise levels at this distance</h2>
     ${rateTable(DOC, set)}
   </section>
+
+  ${labRows.length ? `<section>
+    <h2>7. Other noise models, run in this session</h2>
+    <p class="lead">Phenomenological and circuit-level runs made on this page. Each can be repeated in the native engine with the same seed.</p>
+    ${labTable(labRows)}
+  </section>` : ''}
 
   <footer class="a-foot">Shots and error rates: the LiDMaS+ C++ engine compiled to WebAssembly (<code>${esc(DOC.engine)}</code>); its failure counts equal the native engine's for the same seed. Error rates: ${h.trials.toLocaleString()} trials per decoder and setting, statistics seed ${esc(DOC.stat_seed)}, Wilson 95% intervals. Report generated ${when}.</footer>`;
 }
