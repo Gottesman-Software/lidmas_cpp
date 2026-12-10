@@ -1,0 +1,108 @@
+{
+ "note": "Predictions of the budget-cc-analog and budget-phenom fits, recorded before running the direct campaigns direct-cc-analog-d13/-d17/-d21 and direct-phenom-hard-d13/-d17/-d21 (1e8 shots per point and sector). Per-sector p_L pooled over X and Z. The fits used d <= 13 (code capacity, analog) and d <= 11 (phenomenological).",
+ "fits": "results/thesis_tolerance/budget/tolerance_fits.json",
+ "direct-cc-analog-d13": {
+  "fit": "budget-cc-analog",
+  "fit_campaign_hash": "73db8e9bdb86",
+  "d": 13,
+  "seed": 71,
+  "sigma_req_1e-6": 0.4407,
+  "sigma_req_1e-6_delta0": 0.4393,
+  "pred": {
+   "0.43": 2.44e-07,
+   "0.44": 9.19e-07,
+   "0.45": 3.19e-06
+  },
+  "pred_delta0": {
+   "0.43": 3.02e-07,
+   "0.44": 1.09e-06,
+   "0.45": 3.65e-06
+  }
+ },
+ "direct-cc-analog-d17": {
+  "fit": "budget-cc-analog",
+  "fit_campaign_hash": "73db8e9bdb86",
+  "d": 17,
+  "seed": 73,
+  "sigma_req_1e-6": 0.4638,
+  "sigma_req_1e-6_delta0": 0.4629,
+  "pred": {
+   "0.45": 1.25e-07,
+   "0.46": 5.74e-07,
+   "0.47": 2.41e-06
+  },
+  "pred_delta0": {
+   "0.45": 1.55e-07,
+   "0.46": 6.68e-07,
+   "0.47": 2.64e-06
+  }
+ },
+ "direct-cc-analog-d21": {
+  "fit": "budget-cc-analog",
+  "fit_campaign_hash": "73db8e9bdb86",
+  "d": 21,
+  "seed": 79,
+  "sigma_req_1e-6": 0.48,
+  "sigma_req_1e-6_delta0": 0.4798,
+  "pred": {
+   "0.47": 1.87e-07,
+   "0.48": 9.94e-07
+  },
+  "pred_delta0": {
+   "0.47": 2.11e-07,
+   "0.48": 1.03e-06
+  }
+ },
+ "direct-phenom-hard-d13": {
+  "fit": "budget-phenom",
+  "fit_campaign_hash": "3798af61e552",
+  "d": 13,
+  "seed": 83,
+  "sigma_req_1e-6": 0.3364,
+  "sigma_req_1e-6_delta0": 0.3331,
+  "pred": {
+   "0.33": 2.54e-07,
+   "0.34": 2.1e-06,
+   "0.35": 1.47e-05
+  },
+  "pred_delta0": {
+   "0.33": 5.62e-07,
+   "0.34": 3.35e-06,
+   "0.35": 1.73e-05
+  }
+ },
+ "direct-phenom-hard-d17": {
+  "fit": "budget-phenom",
+  "fit_campaign_hash": "3798af61e552",
+  "d": 17,
+  "seed": 89,
+  "sigma_req_1e-6": 0.3509,
+  "sigma_req_1e-6_delta0": 0.3499,
+  "pred": {
+   "0.34": 6.07e-08,
+   "0.35": 8.02e-07,
+   "0.36": 8.68e-06
+  },
+  "pred_delta0": {
+   "0.34": 1.23e-07,
+   "0.35": 1.02e-06,
+   "0.36": 7.14e-06
+  }
+ },
+ "direct-phenom-hard-d21": {
+  "fit": "budget-phenom",
+  "fit_campaign_hash": "3798af61e552",
+  "d": 21,
+  "seed": 97,
+  "sigma_req_1e-6": 0.3606,
+  "sigma_req_1e-6_delta0": 0.3619,
+  "pred": {
+   "0.36": 8.48e-07,
+   "0.37": 1.32e-05
+  },
+  "pred_delta0": {
+   "0.36": 6.46e-07,
+   "0.37": 5.86e-06
+  }
+ }
+}
