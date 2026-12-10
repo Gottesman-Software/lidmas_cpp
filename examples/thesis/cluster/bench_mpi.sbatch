@@ -21,7 +21,11 @@ set -euo pipefail
 # SITE: the modules used for the build
 # module load gcc openmpi cmake python
 
-mkdir -p results/thesis_mpi_cluster
+OUT="${OUT:-results/thesis_mpi_cluster}"   # for another directory, also pass sbatch --output=<dir>/slurm-%j.out
+mkdir -p "$OUT"
 # --launcher srun needs an MPI built with Slurm (PMIx) support; otherwise use --launcher mpirun.
-python3 examples/thesis/bench_mpi_cluster.py build-cluster/lidmas_gkp results/thesis_mpi_cluster \
-        --launcher "${LAUNCHER:-srun}"
+# STAGES selects the experiments (default weak,strong; also analog, hybrid, circuit), for example
+#   STAGES=analog,circuit,hybrid sbatch examples/thesis/cluster/bench_mpi.sbatch
+# (set it in the environment; a comma-separated value cannot be passed through --export).
+python3 examples/thesis/bench_mpi_cluster.py build-cluster/lidmas_gkp "$OUT" \
+        --launcher "${LAUNCHER:-srun}" --stages "${STAGES:-weak,strong}"
