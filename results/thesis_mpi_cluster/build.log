@@ -1,0 +1,252 @@
+-- The C compiler identification is GNU 12.3.0
+-- The CXX compiler identification is GNU 12.3.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /usr/local/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-11.3.1/gcc-12.3.0-ukkkutsxfl5kpnnaxflpkq2jtliwthfz/bin/gcc - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/local/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-11.3.1/gcc-12.3.0-ukkkutsxfl5kpnnaxflpkq2jtliwthfz/bin/g++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Found OpenMP_C: -fopenmp (found version "4.5")
+-- Found OpenMP_CXX: -fopenmp (found version "4.5")
+-- Found OpenMP: TRUE (found version "4.5")
+-- OpenMP found via find_package
+WARNING: Skipped stim_test target. `GTest` not found. To fix, follow Standalone CMake Project install instructions at https://github.com/google/googletest/blob/master/googletest/README.md
+CMake Warning (dev) at build-cluster/_deps/stim-src/CMakeLists.txt:94 (find_package):
+  Policy CMP0144 is not set: find_package uses upper-case <PACKAGENAME>_ROOT
+  variables.  Run "cmake --help-policy CMP0144" for policy details.  Use the
+  cmake_policy command to set the policy and suppress this warning.
+
+  Environment variable PYTHON_ROOT is set to:
+
+    /usr/local/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-12.3.0/python-3.10.10-3vfcpa3tr3vl2y2cpt35ej37o54lk44u
+
+  For compatibility, find_package is ignoring the variable, but code in a
+  .cmake module might still use it.
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+-- Found Python: /usr/local/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-12.3.0/python-3.10.10-3vfcpa3tr3vl2y2cpt35ej37o54lk44u/bin/python3.10 (found version "3.10.10") found components: Interpreter Development Development.Module Development.Embed
+-- Could NOT find pybind11 (missing: pybind11_DIR)
+WARNING: Skipped stim_python_bindings target. `pybind11` not found. To fix, install pybind11. On debian based distributions, the package name is `pybind11-dev`
+-- Found MPI_CXX: /usr/local/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-12.3.0/openmpi-4.1.8-iit4xaslnjxkchcc6n62b5kluzibl2v2/lib/libmpi.so (found version "3.1")
+-- Found MPI: TRUE (found version "3.1") found components: CXX
+-- Configuring done (23.1s)
+-- Generating done (0.4s)
+-- Build files have been written to: /home/hice1/USER/scratch/lidmas_cpp-bench/build-cluster
+[  0%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/circuit/circuit_instruction.cc.o
+[  0%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim.cc.o
+[  0%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/cmd/command_analyze_errors.cc.o
+[  0%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/circuit/gate_decomposition.cc.o
+[  0%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/cmd/command_convert.cc.o
+[  0%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/circuit/circuit.cc.o
+[  3%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/cmd/command_detect.cc.o
+[  3%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/circuit/gate_target.cc.o
+[  6%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/cmd/command_diagram.cc.o
+[  6%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/cmd/command_explain_errors.cc.o
+[  6%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/cmd/command_gen.cc.o
+[  6%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/cmd/command_help.cc.o
+[ 10%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/cmd/command_m2d.cc.o
+[ 10%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/cmd/command_repl.cc.o
+[ 10%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/cmd/command_sample.cc.o
+[ 10%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/cmd/command_sample_dem.cc.o
+[ 13%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/dem/dem_instruction.cc.o
+[ 13%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/dem/detector_error_model.cc.o
+[ 13%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/diagram/ascii_diagram.cc.o
+[ 13%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/diagram/base64.cc.o
+[ 17%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/diagram/basic_3d_diagram.cc.o
+[ 17%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/diagram/circuit_timeline_helper.cc.o
+[ 17%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/diagram/crumble.cc.o
+[ 17%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/diagram/crumble_data.cc.o
+[ 17%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/diagram/detector_slice/detector_slice_set.cc.o
+[ 20%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/diagram/diagram_util.cc.o
+[ 20%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/diagram/gate_data_3d.cc.o
+[ 20%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/diagram/gate_data_3d_texture_data.cc.o
+[ 20%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/diagram/gate_data_svg.cc.o
+[ 24%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/diagram/gltf.cc.o
+[ 24%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/diagram/graph/match_graph_3d_drawer.cc.o
+[ 24%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/diagram/graph/match_graph_svg_drawer.cc.o
+[ 24%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/diagram/json_obj.cc.o
+[ 27%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/diagram/lattice_map.cc.o
+[ 27%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/diagram/timeline/timeline_3d_drawer.cc.o
+[ 27%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/diagram/timeline/timeline_ascii_drawer.cc.o
+[ 27%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/diagram/timeline/timeline_svg_drawer.cc.o
+[ 31%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/gates/gate_data_annotations.cc.o
+[ 31%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/gates/gate_data_blocks.cc.o
+[ 31%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/gates/gate_data_collapsing.cc.o
+[ 31%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/gates/gate_data_controlled.cc.o
+[ 34%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/gates/gate_data_hada.cc.o
+[ 34%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/gates/gate_data_heralded.cc.o
+[ 34%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/gates/gate_data_noisy.cc.o
+[ 34%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/gates/gate_data_pair_measure.cc.o
+[ 34%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/gates/gate_data_pauli.cc.o
+[ 37%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/gates/gate_data_pauli_product.cc.o
+[ 37%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/gates/gate_data_period_3.cc.o
+[ 37%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/gates/gate_data_period_4.cc.o
+[ 37%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/gates/gate_data_pp.cc.o
+[ 41%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/gates/gate_data_swaps.cc.o
+[ 41%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/gates/gates.cc.o
+[ 41%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/gen/circuit_gen_params.cc.o
+[ 41%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/gen/gen_color_code.cc.o
+[ 44%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/gen/gen_rep_code.cc.o
+[ 44%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/gen/gen_surface_code.cc.o
+[ 44%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/io/measure_record.cc.o
+[ 44%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/io/measure_record_batch_writer.cc.o
+[ 48%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/io/raii_file.cc.o
+[ 48%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/io/measure_record_writer.cc.o
+[ 48%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/io/sparse_shot.cc.o
+[ 48%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/io/stim_data_formats.cc.o
+[ 51%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/main_namespaced.cc.o
+[ 51%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/mem/bit_ref.cc.o
+[ 51%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/mem/simd_util.cc.o
+[ 51%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/mem/simd_word.cc.o
+[ 51%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/mem/sparse_xor_vec.cc.o
+[ 55%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/search/graphlike/algo.cc.o
+[ 55%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/search/graphlike/edge.cc.o
+[ 55%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/search/graphlike/graph.cc.o
+[ 55%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/search/graphlike/node.cc.o
+[ 58%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/search/graphlike/search_state.cc.o
+[ 58%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/search/hyper/algo.cc.o
+[ 58%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/search/hyper/edge.cc.o
+[ 58%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/search/hyper/graph.cc.o
+[ 62%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/search/hyper/node.cc.o
+[ 62%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/search/hyper/search_state.cc.o
+[ 62%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/search/sat/wcnf.cc.o
+[ 62%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/simulators/error_analyzer.cc.o
+[ 65%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/simulators/error_matcher.cc.o
+[ 65%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/simulators/force_streaming.cc.o
+[ 65%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/simulators/graph_simulator.cc.o
+[ 65%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/simulators/matched_error.cc.o
+[ 68%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/simulators/sparse_rev_frame_tracker.cc.o
+[ 68%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/simulators/vector_simulator.cc.o
+[ 68%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/stabilizers/flex_pauli_string.cc.o
+[ 68%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/util_bot/arg_parse.cc.o
+[ 72%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/util_bot/error_decomp.cc.o
+[ 72%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/util_bot/probability_util.cc.o
+[ 72%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/util_top/circuit_inverse_qec.cc.o
+[ 72%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/util_top/circuit_inverse_unitary.cc.o
+[ 75%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/util_top/circuit_to_detecting_regions.cc.o
+[ 75%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/util_top/circuit_vs_amplitudes.cc.o
+[ 75%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/util_top/export_crumble_url.cc.o
+[ 75%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/util_top/export_qasm.cc.o
+[ 75%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/util_top/export_quirk_url.cc.o
+[ 79%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/util_top/reference_sample_tree.cc.o
+[ 79%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/util_top/simplified_circuit.cc.o
+[ 79%] Building CXX object _deps/stim-build/CMakeFiles/libstim.dir/src/stim/util_top/transform_without_feedback.cc.o
+In file included from /storage/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-11.3.1/gcc-12.3.0-ukkkutsxfl5kpnnaxflpkq2jtliwthfz/bin/../lib/gcc/x86_64-pc-linux-gnu/12.3.0/../../../../include/c++/12.3.0/ios:40,
+                 from /storage/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-11.3.1/gcc-12.3.0-ukkkutsxfl5kpnnaxflpkq2jtliwthfz/bin/../lib/gcc/x86_64-pc-linux-gnu/12.3.0/../../../../include/c++/12.3.0/ostream:38,
+                 from /storage/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-11.3.1/gcc-12.3.0-ukkkutsxfl5kpnnaxflpkq2jtliwthfz/bin/../lib/gcc/x86_64-pc-linux-gnu/12.3.0/../../../../include/c++/12.3.0/iostream:39,
+                 from /home/hice1/USER/scratch/lidmas_cpp-bench/build-cluster/_deps/stim-src/src/stim/circuit/circuit.h:23,
+                 from /home/hice1/USER/scratch/lidmas_cpp-bench/build-cluster/_deps/stim-src/src/stim/util_top/export_quirk_url.h:4,
+                 from /home/hice1/USER/scratch/lidmas_cpp-bench/build-cluster/_deps/stim-src/src/stim/util_top/export_quirk_url.cc:1:
+In static member function 'static constexpr std::char_traits<char>::char_type* std::char_traits<char>::copy(char_type*, const char_type*, std::size_t)',
+    inlined from 'static constexpr void std::__cxx11::basic_string<_CharT, _Traits, _Alloc>::_S_copy(_CharT*, const _CharT*, size_type) [with _CharT = char; _Traits = std::char_traits<char>; _Alloc = std::allocator<char>]' at /storage/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-11.3.1/gcc-12.3.0-ukkkutsxfl5kpnnaxflpkq2jtliwthfz/bin/../lib/gcc/x86_64-pc-linux-gnu/12.3.0/../../../../include/c++/12.3.0/bits/basic_string.h:431:21,
+    inlined from 'constexpr std::__cxx11::basic_string<_CharT, _Traits, _Allocator>& std::__cxx11::basic_string<_CharT, _Traits, _Alloc>::_M_replace(size_type, size_type, const _CharT*, size_type) [with _CharT = char; _Traits = std::char_traits<char>; _Alloc = std::allocator<char>]' at /storage/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-11.3.1/gcc-12.3.0-ukkkutsxfl5kpnnaxflpkq2jtliwthfz/bin/../lib/gcc/x86_64-pc-linux-gnu/12.3.0/../../../../include/c++/12.3.0/bits/basic_string.tcc:532:22,
+    inlined from 'constexpr std::__cxx11::basic_string<_CharT, _Traits, _Alloc>& std::__cxx11::basic_string<_CharT, _Traits, _Alloc>::assign(const _CharT*) [with _CharT = char; _Traits = std::char_traits<char>; _Alloc = std::allocator<char>]' at /storage/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-11.3.1/gcc-12.3.0-ukkkutsxfl5kpnnaxflpkq2jtliwthfz/bin/../lib/gcc/x86_64-pc-linux-gnu/12.3.0/../../../../include/c++/12.3.0/bits/basic_string.h:1655:19,
+    inlined from 'constexpr std::__cxx11::basic_string<_CharT, _Traits, _Alloc>& std::__cxx11::basic_string<_CharT, _Traits, _Alloc>::operator=(const _CharT*) [with _CharT = char; _Traits = std::char_traits<char>; _Alloc = std::allocator<char>]' at /storage/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-11.3.1/gcc-12.3.0-ukkkutsxfl5kpnnaxflpkq2jtliwthfz/bin/../lib/gcc/x86_64-pc-linux-gnu/12.3.0/../../../../include/c++/12.3.0/bits/basic_string.h:823:28,
+    inlined from 'void QuirkExporter::do_single_qubit_gate(stim::GateType, stim::GateTarget)' at /home/hice1/USER/scratch/lidmas_cpp-bench/build-cluster/_deps/stim-src/src/stim/util_top/export_quirk_url.cc:193:51:
+/storage/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-11.3.1/gcc-12.3.0-ukkkutsxfl5kpnnaxflpkq2jtliwthfz/bin/../lib/gcc/x86_64-pc-linux-gnu/12.3.0/../../../../include/c++/12.3.0/bits/char_traits.h:435:56: warning: 'void* __builtin_memcpy(void*, const void*, long unsigned int)' accessing 9223372036854775810 or more bytes at offsets -4611686018427387902 and [-4611686018427387903, 4611686018427387904] may overlap up to 9223372036854775813 bytes at offset -3 [-Wrestrict]
+  435 |         return static_cast<char_type*>(__builtin_memcpy(__s1, __s2, __n));
+      |                                        ~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~
+In static member function 'static constexpr std::char_traits<char>::char_type* std::char_traits<char>::copy(char_type*, const char_type*, std::size_t)',
+    inlined from 'static constexpr void std::__cxx11::basic_string<_CharT, _Traits, _Alloc>::_S_copy(_CharT*, const _CharT*, size_type) [with _CharT = char; _Traits = std::char_traits<char>; _Alloc = std::allocator<char>]' at /storage/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-11.3.1/gcc-12.3.0-ukkkutsxfl5kpnnaxflpkq2jtliwthfz/bin/../lib/gcc/x86_64-pc-linux-gnu/12.3.0/../../../../include/c++/12.3.0/bits/basic_string.h:431:21,
+    inlined from 'constexpr std::__cxx11::basic_string<_CharT, _Traits, _Allocator>& std::__cxx11::basic_string<_CharT, _Traits, _Alloc>::_M_replace(size_type, size_type, const _CharT*, size_type) [with _CharT = char; _Traits = std::char_traits<char>; _Alloc = std::allocator<char>]' at /storage/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-11.3.1/gcc-12.3.0-ukkkutsxfl5kpnnaxflpkq2jtliwthfz/bin/../lib/gcc/x86_64-pc-linux-gnu/12.3.0/../../../../include/c++/12.3.0/bits/basic_string.tcc:532:22,
+    inlined from 'constexpr std::__cxx11::basic_string<_CharT, _Traits, _Alloc>& std::__cxx11::basic_string<_CharT, _Traits, _Alloc>::assign(const _CharT*) [with _CharT = char; _Traits = std::char_traits<char>; _Alloc = std::allocator<char>]' at /storage/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-11.3.1/gcc-12.3.0-ukkkutsxfl5kpnnaxflpkq2jtliwthfz/bin/../lib/gcc/x86_64-pc-linux-gnu/12.3.0/../../../../include/c++/12.3.0/bits/basic_string.h:1655:19,
+    inlined from 'constexpr std::__cxx11::basic_string<_CharT, _Traits, _Alloc>& std::__cxx11::basic_string<_CharT, _Traits, _Alloc>::operator=(const _CharT*) [with _CharT = char; _Traits = std::char_traits<char>; _Alloc = std::allocator<char>]' at /storage/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-11.3.1/gcc-12.3.0-ukkkutsxfl5kpnnaxflpkq2jtliwthfz/bin/../lib/gcc/x86_64-pc-linux-gnu/12.3.0/../../../../include/c++/12.3.0/bits/basic_string.h:823:28,
+    inlined from 'void QuirkExporter::do_multi_measure_gate(stim::GateType, std::span<const stim::GateTarget, 18446744073709551615>)' at /home/hice1/USER/scratch/lidmas_cpp-bench/build-cluster/_deps/stim-src/src/stim/util_top/export_quirk_url.cc:219:40:
+/storage/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-11.3.1/gcc-12.3.0-ukkkutsxfl5kpnnaxflpkq2jtliwthfz/bin/../lib/gcc/x86_64-pc-linux-gnu/12.3.0/../../../../include/c++/12.3.0/bits/char_traits.h:435:56: warning: 'void* __builtin_memcpy(void*, const void*, long unsigned int)' accessing 9223372036854775810 or more bytes at offsets -4611686018427387902 and [-4611686018427387903, 4611686018427387904] may overlap up to 9223372036854775813 bytes at offset -3 [-Wrestrict]
+  435 |         return static_cast<char_type*>(__builtin_memcpy(__s1, __s2, __n));
+      |                                        ~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~
+In static member function 'static constexpr std::char_traits<char>::char_type* std::char_traits<char>::copy(char_type*, const char_type*, std::size_t)',
+    inlined from 'static constexpr void std::__cxx11::basic_string<_CharT, _Traits, _Alloc>::_S_copy(_CharT*, const _CharT*, size_type) [with _CharT = char; _Traits = std::char_traits<char>; _Alloc = std::allocator<char>]' at /storage/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-11.3.1/gcc-12.3.0-ukkkutsxfl5kpnnaxflpkq2jtliwthfz/bin/../lib/gcc/x86_64-pc-linux-gnu/12.3.0/../../../../include/c++/12.3.0/bits/basic_string.h:431:21,
+    inlined from 'constexpr std::__cxx11::basic_string<_CharT, _Traits, _Allocator>& std::__cxx11::basic_string<_CharT, _Traits, _Alloc>::_M_replace(size_type, size_type, const _CharT*, size_type) [with _CharT = char; _Traits = std::char_traits<char>; _Alloc = std::allocator<char>]' at /storage/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-11.3.1/gcc-12.3.0-ukkkutsxfl5kpnnaxflpkq2jtliwthfz/bin/../lib/gcc/x86_64-pc-linux-gnu/12.3.0/../../../../include/c++/12.3.0/bits/basic_string.tcc:532:22,
+    inlined from 'constexpr std::__cxx11::basic_string<_CharT, _Traits, _Alloc>& std::__cxx11::basic_string<_CharT, _Traits, _Alloc>::assign(const _CharT*) [with _CharT = char; _Traits = std::char_traits<char>; _Alloc = std::allocator<char>]' at /storage/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-11.3.1/gcc-12.3.0-ukkkutsxfl5kpnnaxflpkq2jtliwthfz/bin/../lib/gcc/x86_64-pc-linux-gnu/12.3.0/../../../../include/c++/12.3.0/bits/basic_string.h:1655:19,
+    inlined from 'constexpr std::__cxx11::basic_string<_CharT, _Traits, _Alloc>& std::__cxx11::basic_string<_CharT, _Traits, _Alloc>::operator=(const _CharT*) [with _CharT = char; _Traits = std::char_traits<char>; _Alloc = std::allocator<char>]' at /storage/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-11.3.1/gcc-12.3.0-ukkkutsxfl5kpnnaxflpkq2jtliwthfz/bin/../lib/gcc/x86_64-pc-linux-gnu/12.3.0/../../../../include/c++/12.3.0/bits/basic_string.h:823:28,
+    inlined from 'void QuirkExporter::do_multi_measure_gate(stim::GateType, std::span<const stim::GateTarget, 18446744073709551615>)' at /home/hice1/USER/scratch/lidmas_cpp-bench/build-cluster/_deps/stim-src/src/stim/util_top/export_quirk_url.cc:230:44:
+/storage/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-11.3.1/gcc-12.3.0-ukkkutsxfl5kpnnaxflpkq2jtliwthfz/bin/../lib/gcc/x86_64-pc-linux-gnu/12.3.0/../../../../include/c++/12.3.0/bits/char_traits.h:435:56: warning: 'void* __builtin_memcpy(void*, const void*, long unsigned int)' accessing 9223372036854775810 or more bytes at offsets -4611686018427387902 and [-4611686018427387903, 4611686018427387904] may overlap up to 9223372036854775813 bytes at offset -3 [-Wrestrict]
+  435 |         return static_cast<char_type*>(__builtin_memcpy(__s1, __s2, __n));
+      |                                        ~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~
+In static member function 'static constexpr std::char_traits<char>::char_type* std::char_traits<char>::copy(char_type*, const char_type*, std::size_t)',
+    inlined from 'static constexpr void std::__cxx11::basic_string<_CharT, _Traits, _Alloc>::_S_copy(_CharT*, const _CharT*, size_type) [with _CharT = char; _Traits = std::char_traits<char>; _Alloc = std::allocator<char>]' at /storage/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-11.3.1/gcc-12.3.0-ukkkutsxfl5kpnnaxflpkq2jtliwthfz/bin/../lib/gcc/x86_64-pc-linux-gnu/12.3.0/../../../../include/c++/12.3.0/bits/basic_string.h:431:21,
+    inlined from 'constexpr std::__cxx11::basic_string<_CharT, _Traits, _Allocator>& std::__cxx11::basic_string<_CharT, _Traits, _Alloc>::_M_replace(size_type, size_type, const _CharT*, size_type) [with _CharT = char; _Traits = std::char_traits<char>; _Alloc = std::allocator<char>]' at /storage/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-11.3.1/gcc-12.3.0-ukkkutsxfl5kpnnaxflpkq2jtliwthfz/bin/../lib/gcc/x86_64-pc-linux-gnu/12.3.0/../../../../include/c++/12.3.0/bits/basic_string.tcc:532:22,
+    inlined from 'constexpr std::__cxx11::basic_string<_CharT, _Traits, _Alloc>& std::__cxx11::basic_string<_CharT, _Traits, _Alloc>::assign(const _CharT*) [with _CharT = char; _Traits = std::char_traits<char>; _Alloc = std::allocator<char>]' at /storage/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-11.3.1/gcc-12.3.0-ukkkutsxfl5kpnnaxflpkq2jtliwthfz/bin/../lib/gcc/x86_64-pc-linux-gnu/12.3.0/../../../../include/c++/12.3.0/bits/basic_string.h:1655:19,
+    inlined from 'constexpr std::__cxx11::basic_string<_CharT, _Traits, _Alloc>& std::__cxx11::basic_string<_CharT, _Traits, _Alloc>::operator=(const _CharT*) [with _CharT = char; _Traits = std::char_traits<char>; _Alloc = std::allocator<char>]' at /storage/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-11.3.1/gcc-12.3.0-ukkkutsxfl5kpnnaxflpkq2jtliwthfz/bin/../lib/gcc/x86_64-pc-linux-gnu/12.3.0/../../../../include/c++/12.3.0/bits/basic_string.h:823:28,
+    inlined from 'void QuirkExporter::do_multi_measure_gate(stim::GateType, std::span<const stim::GateTarget, 18446744073709551615>)' at /home/hice1/USER/scratch/lidmas_cpp-bench/build-cluster/_deps/stim-src/src/stim/util_top/export_quirk_url.cc:232:48:
+/storage/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-11.3.1/gcc-12.3.0-ukkkutsxfl5kpnnaxflpkq2jtliwthfz/bin/../lib/gcc/x86_64-pc-linux-gnu/12.3.0/../../../../include/c++/12.3.0/bits/char_traits.h:435:56: warning: 'void* __builtin_memcpy(void*, const void*, long unsigned int)' accessing 9223372036854775810 or more bytes at offsets -4611686018427387902 and [-4611686018427387903, 4611686018427387904] may overlap up to 9223372036854775813 bytes at offset -3 [-Wrestrict]
+  435 |         return static_cast<char_type*>(__builtin_memcpy(__s1, __s2, __n));
+      |                                        ~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~
+In static member function 'static constexpr std::char_traits<char>::char_type* std::char_traits<char>::copy(char_type*, const char_type*, std::size_t)',
+    inlined from 'static constexpr void std::__cxx11::basic_string<_CharT, _Traits, _Alloc>::_S_copy(_CharT*, const _CharT*, size_type) [with _CharT = char; _Traits = std::char_traits<char>; _Alloc = std::allocator<char>]' at /storage/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-11.3.1/gcc-12.3.0-ukkkutsxfl5kpnnaxflpkq2jtliwthfz/bin/../lib/gcc/x86_64-pc-linux-gnu/12.3.0/../../../../include/c++/12.3.0/bits/basic_string.h:431:21,
+    inlined from 'constexpr std::__cxx11::basic_string<_CharT, _Traits, _Allocator>& std::__cxx11::basic_string<_CharT, _Traits, _Alloc>::_M_replace(size_type, size_type, const _CharT*, size_type) [with _CharT = char; _Traits = std::char_traits<char>; _Alloc = std::allocator<char>]' at /storage/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-11.3.1/gcc-12.3.0-ukkkutsxfl5kpnnaxflpkq2jtliwthfz/bin/../lib/gcc/x86_64-pc-linux-gnu/12.3.0/../../../../include/c++/12.3.0/bits/basic_string.tcc:532:22,
+    inlined from 'constexpr std::__cxx11::basic_string<_CharT, _Traits, _Alloc>& std::__cxx11::basic_string<_CharT, _Traits, _Alloc>::assign(const _CharT*) [with _CharT = char; _Traits = std::char_traits<char>; _Alloc = std::allocator<char>]' at /storage/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-11.3.1/gcc-12.3.0-ukkkutsxfl5kpnnaxflpkq2jtliwthfz/bin/../lib/gcc/x86_64-pc-linux-gnu/12.3.0/../../../../include/c++/12.3.0/bits/basic_string.h:1655:19,
+    inlined from 'constexpr std::__cxx11::basic_string<_CharT, _Traits, _Alloc>& std::__cxx11::basic_string<_CharT, _Traits, _Alloc>::operator=(const _CharT*) [with _CharT = char; _Traits = std::char_traits<char>; _Alloc = std::allocator<char>]' at /storage/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-11.3.1/gcc-12.3.0-ukkkutsxfl5kpnnaxflpkq2jtliwthfz/bin/../lib/gcc/x86_64-pc-linux-gnu/12.3.0/../../../../include/c++/12.3.0/bits/basic_string.h:823:28,
+    inlined from 'void QuirkExporter::do_multi_measure_gate(stim::GateType, std::span<const stim::GateTarget, 18446744073709551615>)' at /home/hice1/USER/scratch/lidmas_cpp-bench/build-cluster/_deps/stim-src/src/stim/util_top/export_quirk_url.cc:234:44:
+/storage/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-11.3.1/gcc-12.3.0-ukkkutsxfl5kpnnaxflpkq2jtliwthfz/bin/../lib/gcc/x86_64-pc-linux-gnu/12.3.0/../../../../include/c++/12.3.0/bits/char_traits.h:435:56: warning: 'void* __builtin_memcpy(void*, const void*, long unsigned int)' accessing 9223372036854775810 or more bytes at offsets -4611686018427387902 and [-4611686018427387903, 4611686018427387904] may overlap up to 9223372036854775813 bytes at offset -3 [-Wrestrict]
+  435 |         return static_cast<char_type*>(__builtin_memcpy(__s1, __s2, __n));
+      |                                        ~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~
+In static member function 'static constexpr std::char_traits<char>::char_type* std::char_traits<char>::copy(char_type*, const char_type*, std::size_t)',
+    inlined from 'static constexpr void std::__cxx11::basic_string<_CharT, _Traits, _Alloc>::_S_copy(_CharT*, const _CharT*, size_type) [with _CharT = char; _Traits = std::char_traits<char>; _Alloc = std::allocator<char>]' at /storage/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-11.3.1/gcc-12.3.0-ukkkutsxfl5kpnnaxflpkq2jtliwthfz/bin/../lib/gcc/x86_64-pc-linux-gnu/12.3.0/../../../../include/c++/12.3.0/bits/basic_string.h:431:21,
+    inlined from 'constexpr std::__cxx11::basic_string<_CharT, _Traits, _Allocator>& std::__cxx11::basic_string<_CharT, _Traits, _Alloc>::_M_replace(size_type, size_type, const _CharT*, size_type) [with _CharT = char; _Traits = std::char_traits<char>; _Alloc = std::allocator<char>]' at /storage/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-11.3.1/gcc-12.3.0-ukkkutsxfl5kpnnaxflpkq2jtliwthfz/bin/../lib/gcc/x86_64-pc-linux-gnu/12.3.0/../../../../include/c++/12.3.0/bits/basic_string.tcc:532:22,
+    inlined from 'constexpr std::__cxx11::basic_string<_CharT, _Traits, _Alloc>& std::__cxx11::basic_string<_CharT, _Traits, _Alloc>::assign(const _CharT*) [with _CharT = char; _Traits = std::char_traits<char>; _Alloc = std::allocator<char>]' at /storage/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-11.3.1/gcc-12.3.0-ukkkutsxfl5kpnnaxflpkq2jtliwthfz/bin/../lib/gcc/x86_64-pc-linux-gnu/12.3.0/../../../../include/c++/12.3.0/bits/basic_string.h:1655:19,
+    inlined from 'constexpr std::__cxx11::basic_string<_CharT, _Traits, _Alloc>& std::__cxx11::basic_string<_CharT, _Traits, _Alloc>::operator=(const _CharT*) [with _CharT = char; _Traits = std::char_traits<char>; _Alloc = std::allocator<char>]' at /storage/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-11.3.1/gcc-12.3.0-ukkkutsxfl5kpnnaxflpkq2jtliwthfz/bin/../lib/gcc/x86_64-pc-linux-gnu/12.3.0/../../../../include/c++/12.3.0/bits/basic_string.h:823:28,
+    inlined from 'void QuirkExporter::do_multi_measure_gate(stim::GateType, std::span<const stim::GateTarget, 18446744073709551615>)' at /home/hice1/USER/scratch/lidmas_cpp-bench/build-cluster/_deps/stim-src/src/stim/util_top/export_quirk_url.cc:236:48:
+/storage/pace-apps/spack/packages/linux-rhel9-x86_64_v3/gcc-11.3.1/gcc-12.3.0-ukkkutsxfl5kpnnaxflpkq2jtliwthfz/bin/../lib/gcc/x86_64-pc-linux-gnu/12.3.0/../../../../include/c++/12.3.0/bits/char_traits.h:435:56: warning: 'void* __builtin_memcpy(void*, const void*, long unsigned int)' accessing 9223372036854775810 or more bytes at offsets -4611686018427387902 and [-4611686018427387903, 4611686018427387904] may overlap up to 9223372036854775813 bytes at offset -3 [-Wrestrict]
+  435 |         return static_cast<char_type*>(__builtin_memcpy(__s1, __s2, __n));
+      |                                        ~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~
+[ 79%] Linking CXX static library out/libstim.a
+[ 79%] Built target libstim
+[ 79%] Building CXX object CMakeFiles/lidmas_pymatching.dir/_deps/pymatching_src-src/src/pymatching/sparse_blossom/flooder/graph_flooder.cc.o
+[ 82%] Building CXX object CMakeFiles/lidmas_pymatching.dir/_deps/pymatching_src-src/src/pymatching/sparse_blossom/flooder/match.cc.o
+[ 82%] Building CXX object CMakeFiles/lidmas_pymatching.dir/_deps/pymatching_src-src/src/pymatching/sparse_blossom/driver/mwpm_decoding.cc.o
+[ 82%] Building CXX object CMakeFiles/lidmas_pymatching.dir/_deps/pymatching_src-src/src/pymatching/sparse_blossom/flooder/graph_fill_region.cc.o
+[ 82%] Building CXX object CMakeFiles/lidmas_pymatching.dir/_deps/pymatching_src-src/src/pymatching/sparse_blossom/driver/user_graph.cc.o
+[ 82%] Building CXX object CMakeFiles/lidmas_pymatching.dir/_deps/pymatching_src-src/src/pymatching/sparse_blossom/flooder/graph.cc.o
+[ 86%] Building CXX object CMakeFiles/lidmas_pymatching.dir/_deps/pymatching_src-src/src/pymatching/sparse_blossom/flooder/detector_node.cc.o
+[ 86%] Building CXX object CMakeFiles/lidmas_pymatching.dir/_deps/pymatching_src-src/src/pymatching/sparse_blossom/driver/io.cc.o
+[ 89%] Building CXX object CMakeFiles/lidmas_pymatching.dir/_deps/pymatching_src-src/src/pymatching/sparse_blossom/flooder_matcher_interop/compressed_edge.cc.o
+[ 89%] Building CXX object CMakeFiles/lidmas_pymatching.dir/_deps/pymatching_src-src/src/pymatching/sparse_blossom/flooder_matcher_interop/region_edge.cc.o
+[ 89%] Building CXX object CMakeFiles/lidmas_pymatching.dir/_deps/pymatching_src-src/src/pymatching/sparse_blossom/flooder_matcher_interop/mwpm_event.cc.o
+[ 89%] Building CXX object CMakeFiles/lidmas_pymatching.dir/_deps/pymatching_src-src/src/pymatching/sparse_blossom/matcher/alternating_tree.cc.o
+[ 89%] Building CXX object CMakeFiles/lidmas_pymatching.dir/_deps/pymatching_src-src/src/pymatching/sparse_blossom/matcher/mwpm.cc.o
+[ 93%] Building CXX object CMakeFiles/lidmas_pymatching.dir/_deps/pymatching_src-src/src/pymatching/sparse_blossom/tracker/flood_check_event.cc.o
+[ 93%] Building CXX object CMakeFiles/lidmas_pymatching.dir/_deps/pymatching_src-src/src/pymatching/sparse_blossom/search/search_graph.cc.o
+[ 93%] Building CXX object CMakeFiles/lidmas_pymatching.dir/_deps/pymatching_src-src/src/pymatching/sparse_blossom/search/search_detector_node.cc.o
+[ 93%] Building CXX object CMakeFiles/lidmas_pymatching.dir/_deps/pymatching_src-src/src/pymatching/sparse_blossom/search/search_flooder.cc.o
+[ 96%] Building CXX object CMakeFiles/lidmas_pymatching.dir/_deps/pymatching_src-src/src/pymatching/rand/rand_gen.cc.o
+[ 96%] Linking CXX static library liblidmas_pymatching.a
+[ 96%] Built target lidmas_pymatching
+[100%] Building CXX object CMakeFiles/lidmas_gkp.dir/src/gkp_engine/gkp_circuit.cpp.o
+[100%] Building CXX object CMakeFiles/lidmas_gkp.dir/src/gkp_engine/gkp_phenom.cpp.o
+[100%] Building CXX object CMakeFiles/lidmas_gkp.dir/src/gkp_engine/lidmas_gkp.cpp.o
+[100%] Linking CXX executable lidmas_gkp
+[100%] Built target lidmas_gkp
+d=3 sector=x algo=mwpm errors<=1: 13 tested, 0 uncorrected
+d=3 sector=x algo=uf errors<=1: 13 tested, 0 uncorrected
+d=3 sector=x algo=bp errors<=1: 13 tested, 0 uncorrected (not required)
+d=3 sector=x algo=bpm errors<=1: 13 tested, 0 uncorrected
+d=3 sector=z algo=mwpm errors<=1: 13 tested, 0 uncorrected
+d=3 sector=z algo=uf errors<=1: 13 tested, 0 uncorrected
+d=3 sector=z algo=bp errors<=1: 13 tested, 0 uncorrected (not required)
+d=3 sector=z algo=bpm errors<=1: 13 tested, 0 uncorrected
+d=5 sector=x algo=mwpm errors<=2: 861 tested, 0 uncorrected
+d=5 sector=x algo=uf errors<=2: 861 tested, 0 uncorrected
+d=5 sector=x algo=bp errors<=2: 861 tested, 23 uncorrected (not required)
+d=5 sector=x algo=bpm errors<=2: 861 tested, 0 uncorrected
+d=5 sector=z algo=mwpm errors<=2: 861 tested, 0 uncorrected
+d=5 sector=z algo=uf errors<=2: 861 tested, 0 uncorrected
+d=5 sector=z algo=bp errors<=2: 861 tested, 23 uncorrected (not required)
+d=5 sector=z algo=bpm errors<=2: 861 tested, 0 uncorrected
+d=7 sector=x algo=mwpm errors<=3: 102425 tested, 0 uncorrected
+d=7 sector=x algo=uf errors<=3: 102425 tested, 0 uncorrected
+d=7 sector=x algo=bp errors<=3: 102425 tested, 3119 uncorrected (not required)
+d=7 sector=x algo=bpm errors<=3: 102425 tested, 0 uncorrected
+d=7 sector=z algo=mwpm errors<=3: 102425 tested, 0 uncorrected
+d=7 sector=z algo=uf errors<=3: 102425 tested, 0 uncorrected
+d=7 sector=z algo=bp errors<=3: 102425 tested, 3119 uncorrected (not required)
+d=7 sector=z algo=bpm errors<=3: 102425 tested, 0 uncorrected
+d=5 union-find on 2000 dense random space-time syndromes: valid
+d=9 union-find on 2000 dense random space-time syndromes: valid
+self-test passed
+built /home/hice1/USER/scratch/lidmas_cpp-bench/build-cluster/lidmas_gkp

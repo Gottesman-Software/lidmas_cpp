@@ -1,0 +1,3 @@
+d,sigma,db,decoder,shots,seed,fail_x,fail_z,ler_x,ler_x_lo,ler_x_hi,ler_z,ler_mean,seconds,algo,nonconv
+21,0.47,3.547742885,analog,100000000,79,25,21,2.5e-07,1.693445578e-07,3.690700097e-07,2.1e-07,2.3e-07,756.8336811,mwpm,0
+21,0.48,3.364875296,analog,100000000,79,98,102,9.8e-07,8.042324451e-07,1.194182066e-06,1.02e-06,1e-06,786.2776176,mwpm,0

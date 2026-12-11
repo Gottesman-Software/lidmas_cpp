@@ -1,0 +1,32 @@
+---------------------------------------
+Begin Slurm Prolog: Dec-10-2026 10:14:03
+Job ID:    7675279
+User ID:   USER
+Account:   coc
+Job name:  lidmas-mpi
+Partition: coc-cpu
+QOS:       coc-ice
+---------------------------------------
+wrote /storage/ice1/8/9/USER/lidmas_cpp-bench/results/thesis_mpi_cluster/cluster_info.json
+weak nodes=1 ranks=1: 4.98 s, efficiency 1.01 of one node, fail_x=10653
+weak nodes=1 ranks=24: 5.03 s, efficiency 1.00 of one node, fail_x=256608
+weak nodes=2 ranks=48: 5.11 s, efficiency 0.98 of one node, fail_x=514116
+weak nodes=4 ranks=96: 5.07 s, efficiency 0.99 of one node, fail_x=1027310
+weak scaling on 4 nodes gives the counts of one node on 4800000 shots
+wrote /storage/ice1/8/9/USER/lidmas_cpp-bench/results/thesis_mpi_cluster/cluster_weak.csv
+strong nodes=1 ranks=24: 40.12 s, speedup 1.00, fail_x=2056307
+strong nodes=2 ranks=48: 20.11 s, speedup 1.99, fail_x=2056307
+strong nodes=4 ranks=96: 10.08 s, speedup 3.98, fail_x=2056307
+wrote /storage/ice1/8/9/USER/lidmas_cpp-bench/results/thesis_mpi_cluster/cluster_strong.csv
+---------------------------------------
+Begin Slurm Epilog: Dec-10-2026 10:19:42
+Job ID:        7675279
+User ID:       USER
+Account:       coc
+Job name:      lidmas-mpi
+Resources:     cpu=96,mem=384G,node=4
+Rsrc Used:     cput=09:05:36,vmem=0,walltime=00:05:41,mem=27428K,energy_used=0
+Partition:     coc-cpu
+QOS:           coc-ice
+Nodes:         atl1-1-02-010-8-1,atl1-1-03-007-26-2,atl1-1-03-007-27-1,atl1-1-03-007-28-2
+---------------------------------------
