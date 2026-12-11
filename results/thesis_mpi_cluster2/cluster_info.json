@@ -1,0 +1,16 @@
+{
+  "nodes": 4,
+  "tasks_per_node": 24,
+  "launcher": "srun",
+  "repeats": 3,
+  "node_list": "atl1-1-03-007-20-2,atl1-1-03-007-21-2,atl1-1-03-007-22-2,atl1-1-03-007-24-1",
+  "partition": "coc-cpu",
+  "cluster": "ice-slurm",
+  "processor": "Intel(R) Xeon(R) Gold 6226 CPU @ 2.70GHz",
+  "platform": "Linux-5.14.0-687.64.1.el9_8.x86_64-x86_64-with-glibc2.34",
+  "launcher_version": "slurm 26.05.4",
+  "mpi": "mpirun (Open MPI) 4.1.8",
+  "d": 13,
+  "sigma": 0.56,
+  "seed": 20261206
+}

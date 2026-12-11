@@ -1,0 +1,3 @@
+d,sigma,db,decoder,shots,seed,fail_x,fail_z,ler_x,ler_x_lo,ler_x_hi,ler_z,ler_mean,p_mode,noise,sigma_meas,p_meas,rounds,seconds,algo,nonconv
+21,0.36,5.863650028,hard,100000000,97,48,43,4.8e-07,3.620653332e-07,6.363492167e-07,4.3e-07,4.55e-07,0.01382642946,phenomenological,0.36,0.01382642946,21,2149.310076,mwpm,0
+21,0.37,5.625665562,hard,100000000,97,1068,1061,1.068e-05,1.00584009e-05,1.134001287e-05,1.061e-05,1.0645e-05,0.01661094338,phenomenological,0.37,0.01661094338,21,2582.119872,mwpm,0

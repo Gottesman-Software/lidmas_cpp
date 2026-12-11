@@ -1,0 +1,56 @@
+{
+  "tool": "lidmas_gkp",
+  "noise": "phenomenological",
+  "decoder": "hard",
+  "algo": "mwpm",
+  "bp_iters": 30,
+  "shots": 100000000,
+  "seed": 97,
+  "threads": 20,
+  "mpi_ranks": 1,
+  "block_size": 4096,
+  "matching": "PyMatching sparse blossom (C++)",
+  "wall_seconds": 4731.43,
+  "model": "phenomenological surface-GKP: rounds noisy syndrome rounds + 1 perfect round, per-round data/measurement flips from single-mode GKP rates",
+  "conventions": "vacuum variance 1/2; s_dB=-10log10(Delta^2); sigma^2=Delta^2/2",
+  "campaign": {
+    "ir_version": "0.2",
+    "name": "direct-phenom-hard-d21",
+    "program": {
+      "code": "planar_surface",
+      "distances": [
+        21
+      ],
+      "noise_model": "phenomenological",
+      "sectors": [
+        "X",
+        "Z"
+      ]
+    },
+    "physics": {
+      "parameterization": "sigma",
+      "values": [
+        0.36,
+        0.37
+      ],
+      "conventions": "vac1/2;sdb=-10log10(D2);s2=D2/2"
+    },
+    "decoder": {
+      "name": "mwpm",
+      "mode": "hard",
+      "prior": "matched"
+    },
+    "execution": {
+      "engine": "cpp",
+      "shots": 100000000,
+      "seed": 97,
+      "threads": 20,
+      "tier": "T2"
+    },
+    "record": {
+      "out_dir": "results/thesis_tolerance"
+    }
+  },
+  "campaign_hash": "76dbd5a09d5a640e356b4829dfc7f86828775848a8b661fc4552bf43daf2192d",
+  "ir_version": "0.2"
+}

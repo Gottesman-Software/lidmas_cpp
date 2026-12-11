@@ -1,0 +1,56 @@
+{
+  "tool": "lidmas_gkp",
+  "decoder": "analog",
+  "algo": "mwpm",
+  "bp_iters": 30,
+  "shots": 100000000,
+  "seed": 73,
+  "threads": 20,
+  "mpi_ranks": 1,
+  "block_size": 1024,
+  "matching": "PyMatching sparse blossom (C++)",
+  "wall_seconds": 1434.8,
+  "model": "code-capacity surface-GKP, iid Gaussian shifts, ideal GKP syndrome",
+  "conventions": "vacuum variance 1/2; s_dB=-10log10(Delta^2); sigma^2=Delta^2/2",
+  "campaign": {
+    "ir_version": "0.2",
+    "name": "direct-cc-analog-d17",
+    "program": {
+      "code": "planar_surface",
+      "distances": [
+        17
+      ],
+      "noise_model": "code_capacity",
+      "sectors": [
+        "X",
+        "Z"
+      ]
+    },
+    "physics": {
+      "parameterization": "sigma",
+      "values": [
+        0.45,
+        0.46,
+        0.47
+      ],
+      "conventions": "vac1/2;sdb=-10log10(D2);s2=D2/2"
+    },
+    "decoder": {
+      "name": "mwpm",
+      "mode": "analog",
+      "prior": "matched"
+    },
+    "execution": {
+      "engine": "cpp",
+      "shots": 100000000,
+      "seed": 73,
+      "threads": 20,
+      "tier": "T2"
+    },
+    "record": {
+      "out_dir": "results/thesis_tolerance"
+    }
+  },
+  "campaign_hash": "117d1a5a98264decb9053da83c350bce58a3c5e0436c9ef421e6e430bf9e8b09",
+  "ir_version": "0.2"
+}

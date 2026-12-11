@@ -1,0 +1,47 @@
+---------------------------------------
+Begin Slurm Prolog: Dec-10-2026 22:44:17
+Job ID:    7677986
+User ID:   USER
+Account:   coc
+Job name:  lidmas-mpi
+Partition: coc-cpu
+QOS:       coc-ice
+---------------------------------------
+wrote /storage/ice1/8/9/USER/lidmas_cpp-bench/results/thesis_mpi_cluster2/cluster_info.json
+analog strong nodes=1 ranks=24: 22.22 s, speedup 1.00, fail_x=81607
+analog strong nodes=2 ranks=48: 11.20 s, speedup 1.98, fail_x=81607
+analog strong nodes=4 ranks=96: 5.73 s, speedup 3.88, fail_x=81607
+analog weak scaling nodes=1 ranks=1: 5.54 s, efficiency 1.02 of one node, fail_x=898
+analog weak scaling nodes=1 ranks=24: 5.66 s, efficiency 1.00 of one node, fail_x=20470
+analog weak scaling nodes=2 ranks=48: 5.74 s, efficiency 0.99 of one node, fail_x=40737
+analog weak scaling nodes=4 ranks=96: 5.69 s, efficiency 1.00 of one node, fail_x=81607
+analog weak scaling on 4 nodes gives the counts of one node on 2400000 shots
+wrote /storage/ice1/8/9/USER/lidmas_cpp-bench/results/thesis_mpi_cluster2/cluster_analog.csv
+circuit hard nodes=1 ranks=24: 37.01 s, speedup 1.00, fail_x=19388
+circuit hard nodes=2 ranks=48: 18.61 s, speedup 1.99, fail_x=19388
+circuit hard nodes=4 ranks=96: 9.40 s, speedup 3.94, fail_x=19388
+circuit analog nodes=1 ranks=24: 36.83 s, speedup 1.00, fail_x=10195
+circuit analog nodes=2 ranks=48: 18.72 s, speedup 1.97, fail_x=10195
+circuit analog nodes=4 ranks=96: 9.50 s, speedup 3.88, fail_x=10195
+wrote /storage/ice1/8/9/USER/lidmas_cpp-bench/results/thesis_mpi_cluster2/cluster_circuit.csv
+hybrid 24 ranks x 1 threads per node: 10.12 s, fail_x=2056307
+hybrid 12 ranks x 2 threads per node: 10.11 s, fail_x=2056307
+hybrid 8 ranks x 3 threads per node: 10.11 s, fail_x=2056307
+hybrid 6 ranks x 4 threads per node: 10.12 s, fail_x=2056307
+hybrid 4 ranks x 6 threads per node: 10.07 s, fail_x=2056307
+hybrid 3 ranks x 8 threads per node: 10.10 s, fail_x=2056307
+hybrid 2 ranks x 12 threads per node: 10.06 s, fail_x=2056307
+hybrid 1 ranks x 24 threads per node: 10.08 s, fail_x=2056307
+wrote /storage/ice1/8/9/USER/lidmas_cpp-bench/results/thesis_mpi_cluster2/cluster_hybrid.csv
+---------------------------------------
+Begin Slurm Epilog: Dec-10-2026 23:00:09
+Job ID:        7677986
+User ID:       USER
+Account:       coc
+Job name:      lidmas-mpi
+Resources:     cpu=96,mem=384G,node=4
+Rsrc Used:     cput=1-01:15:12,vmem=0,walltime=00:15:47,mem=25260K,energy_used=0
+Partition:     coc-cpu
+QOS:           coc-ice
+Nodes:         atl1-1-03-007-20-2,atl1-1-03-007-21-2,atl1-1-03-007-22-2,atl1-1-03-007-24-1
+---------------------------------------
