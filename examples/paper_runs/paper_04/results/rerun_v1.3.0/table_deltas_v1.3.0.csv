@@ -1,0 +1,12 @@
+what,delta,lo,hi
+Surface BP - MWPM,0.0075,0.003,0.012
+Surface UF - MWPM,0.0015,-0.0005,0.004
+biased rounding BP - nearest,0.04,0.0315,0.0495
+biased rounding MWPM - nearest,0.0425,0.034,0.0515
+biased rounding UF - nearest,0.042,0.0335,0.051
+noisy readout BP - nearest,0.0415,0.0325,0.0505
+noisy readout MWPM - nearest,0.0435,0.035,0.0525
+noisy readout UF - nearest,0.0435,0.035,0.0525
+window threshold BP - nearest,0.306,0.287,0.326
+window threshold MWPM - nearest,0.3555,0.3355,0.3765
+window threshold UF - nearest,0.336,0.316,0.3565
