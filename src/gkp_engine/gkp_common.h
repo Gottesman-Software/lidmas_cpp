@@ -198,5 +198,6 @@ class InPlaceEdgeWeights {
 // Noise-model entry points (each parses its own arguments and writes CSV + JSON).
 int runPhenomenological(int argc, char** argv);
 int runCircuitLevel(int argc, char** argv);
+int runD4(int argc, char** argv);  // --inner=d4 (code capacity)
 
 }  // namespace lidmas_gkp
