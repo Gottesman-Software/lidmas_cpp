@@ -2,7 +2,10 @@
 
 This directory contains the reproducible workflow for `paper_04`:
 
-- `PennyLane/Qiskit/Cirq vs LiDMaS+ with code-family-aware replay benchmarking`
+- *Comparing quantum error-correction decoders across software stacks: a replay
+  protocol for surface-code and digitized GKP syndrome streams*
+
+The decoder results in the manuscript were obtained with LiDMaS+ release 1.3.0.
 
 Workflow root:
 
@@ -14,29 +17,42 @@ Outputs:
 
 ## Goal
 
-Build decoder request streams from three independent software stacks plus a LiDMaS+
-reference backend, with optional code-family selection:
+Build decoder request streams for two code families, replay every stream through the
+same LiDMaS+ decoders, and score each decoder against a hidden truth record.
 
-- `surface`: repeated-round surface-code stabilizer circuits
-- `gkp`: repeated-round digitized GKP-style syndrome streams
+- `surface`: repeated-round planar surface-code stabilizer circuits, simulated by
+  PennyLane, Qiskit and Cirq, plus a classical LiDMaS+ reference
+- `gkp`: repeated-round digitized GKP syndrome streams
 
 Datasets per run:
 
-1. PennyLane (`decoder_requests_pennylane.ndjson`)
-2. Qiskit (`decoder_requests_qiskit.ndjson`)
-3. Cirq (`decoder_requests_cirq.ndjson`)
-4. LiDMaS+ classical reference (`decoder_requests_lidmas_reference.ndjson`)
+| File | `surface` | `gkp` |
+|---|---|---|
+| `decoder_requests_lidmas_reference.ndjson` | classical reference sampler | nearest rounding |
+| `decoder_requests_pennylane.ndjson` | PennyLane circuits | biased rounding |
+| `decoder_requests_qiskit.ndjson` | Qiskit circuits | noisy readout |
+| `decoder_requests_cirq.ndjson` | Cirq circuits | window threshold |
 
-Each request stream is generated from repeated stabilizer-measurement rounds, then
-replayed through the same LiDMaS+ decoder matrix (MWPM, UF, BP, optional neural MWPM).
+For `gkp` the four streams differ only in the rule that turns a continuous displacement
+into a bit. These rules are written in Python and do not call PennyLane, Qiskit or Cirq;
+the file names are kept for pipeline compatibility.
+
+Each request file has a sidecar `truth_<dataset>.ndjson` with the hidden error of every
+shot. The decoders never see it; it is used only for scoring.
+
+Each stream is replayed through the same decoders with `lidmas --decoder_io_replay`.
+The manuscript uses MWPM (exact blossom matching since release 1.3.0), union-find and
+BP. `neural_mwpm` is also in the default decoder list and runs only if its model file
+exists; it is not part of the manuscript.
 
 ## Repeated-Round Model
 
 The generator implements planar surface-code geometry aligned with LiDMaS+:
 
-- data qubits: `2*d*(d-1)`
-- X checks: `d*d`
-- Z checks: `(d-1)*(d-1)`
+- data qubits: `d*d + (d-1)*(d-1)`
+- X checks: `d*(d-1)`
+- Z checks: `d*(d-1)`
+- one logical qubit, distance `d`
 
 For each request line:
 
@@ -58,6 +74,39 @@ canonical current-study outputs to:
 
 - `examples/paper_runs/paper_04/results/03_analysis/`
 
+Requirements: a built `build/lidmas`, Python 3 with NumPy, and Matplotlib for the
+figures. Qiskit, Cirq and PennyLane are needed only for the three-stack surface streams;
+without them the generator falls back to the classical sampler (see the `*_MODE`
+controls). A strict three-stack run of the default configuration takes roughly half an
+hour on a desktop machine.
+
+## Manuscript tables and figures
+
+The numbers and figures in the manuscript come from the scripts below, not from the
+staged plots. All are run from the repository root.
+
+- `scripts/score_main_matrix.py LIDMAS_BIN REPO_ROOT STREAM_DIR OUT_DIR`
+  - Replays the `surface` and `gkp` streams in `STREAM_DIR` and writes the main matrix
+    of logical error rates (`table_main.csv`) and paired-bootstrap differences
+    (`table_deltas.csv`).
+- `scripts/sweep_logical_error.py`
+  - Distance and noise sweep of the logical error rate for both families.
+- `scripts/make_fgcs_figures.py`
+  - Draws the surface logical-error figure and the GKP digitization figure from the two
+    tables above.
+- `scripts/make_architecture_figure.py --out FILE`
+  - Draws the study architecture figure (Fig. 1).
+- `scripts/verify_three_stack.py --dir DIR`
+  - Compares the PennyLane, Qiskit and Cirq surface streams with the reference line by
+    line and writes `three_stack_identity.json`.
+
+Committed results:
+
+- `results/rerun_v1.3.0/`: main matrix, differences and sweep for release 1.3.0 and for
+  the earlier engine `fd2623f`, with the exact commands in its README.
+- `results/three_stack_verification/three_stack_identity.json`: 2000 of 2000 shots
+  identical to the reference for each of the three stacks.
+
 ## Script Map
 
 - `01_generate_comparison_requests.sh`
@@ -69,6 +118,7 @@ canonical current-study outputs to:
 - `03_analyze_comparison.sh`
   - Builds replay matrix summary CSV/Markdown.
   - Computes source-vs-reference deltas for each decoder.
+  - Scores each decoder against the truth sidecars (`table_logical_error_rate.csv`).
   - Exports a two-panel figure (`avg flip count`, `warning rate`) in PNG/PDF.
 - `04_extended_analysis.sh`
   - Runs pre-decoder request-equivalence audit.
@@ -96,9 +146,14 @@ canonical current-study outputs to:
 
 ## Main Outputs
 
+Everything under `results/` is ignored by git except the two committed folders named
+above.
+
 - `results/01_generate_comparison_requests/table_request_manifest.csv`
 - `results/01_generate_comparison_requests/summary_generation.json`
 - `results/02_replay_decoder_matrix/replay_manifest.csv`
+- `results/03_analysis/runs/<family>/03_analysis/table_logical_error_rate.csv`
+  (directly in `results/03_analysis/` in single-family mode)
 - `results/03_analysis/table_replay_matrix.csv` (family-aware, unified)
 - `results/03_analysis/table_source_vs_lidmas.csv` (family-aware, unified)
 - `results/03_analysis/table_family_decoder_summary.csv`
@@ -139,13 +194,13 @@ canonical current-study outputs to:
 
 ## Controls
 
-- `LIDMAS_P4_SHOTS` (default: `2500`)
+- `LIDMAS_P4_SHOTS` (default: `2000`)
 - `LIDMAS_P4_CODE_FAMILY` (default: `surface`; choices: `surface`, `gkp`)
 - `LIDMAS_P4_DISTANCE` (default: `5`)
 - `LIDMAS_P4_ROUNDS` (default: `4`)
-- `LIDMAS_P4_N_QUBITS` (default: `40`, compatibility field; derived geometry is authoritative)
+- `LIDMAS_P4_N_QUBITS` (default: `40`, compatibility field; the generator uses the derived geometry, 41 data qubits at `d=5`)
 - `LIDMAS_P4_N_SYNDROME` (default: `20`, legacy field; ignored by geometry-based generator)
-- `LIDMAS_P4_ERROR_RATE` (default: `0.08`)
+- `LIDMAS_P4_ERROR_RATE` (default: `0.008`)
 - `LIDMAS_P4_SIGMA` (default: `0.18`)
 - `LIDMAS_P4_SEED` (default: `20260409`)
 - `LIDMAS_P4_EMIT_X_EVENTS` (default: `0`)
