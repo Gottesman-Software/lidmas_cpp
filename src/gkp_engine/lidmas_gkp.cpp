@@ -228,7 +228,7 @@ int main(int argc, char** argv) {
                 << "lidmas_gkp [--noise=code_capacity] --d=5,7,9 (--sigma=a:b:step | --db=a:b:step) --shots=N\n"
                    "           [--decoder=hard|analog] [--algo=mwpm|uf|bp|bpm] [--bp-iters=N] [--seed=S]\n"
                    "           [--threads=T] --out=file.csv\n"
-                   "lidmas_gkp --inner=d4 --d=... --sigma=... --shots=N [--decoder=hard|analog|correlated]\n"
+                   "lidmas_gkp --inner=d4|hex|tess --d=... --sigma=... --shots=N [--decoder=hard|analog|correlated]\n"
                    "           [--corr-passes=2..8] [--corr-first=x|z|both]   (correlated decoder)\n"
                    "           [--seed=S] [--threads=T] --out=file.csv     (two-mode D4 GKP data qubits)\n"
                    "lidmas_gkp --self-test-d4\n"
@@ -256,14 +256,19 @@ int main(int argc, char** argv) {
         }
     const std::string noise = argValue(argc, argv, "noise", "code_capacity");
     try {
+        {
+            const std::string in = argValue(argc, argv, "inner", "square");
+            if (noise == "phenomenological" && (in == "d4" || in == "hex" || in == "tess" || in == "sq2d"))
+                return runD4(argc, argv);
+        }
         if (noise == "phenomenological") return runPhenomenological(argc, argv);
         if (noise == "circuit_level") return runCircuitLevel(argc, argv);
         if (noise != "code_capacity") throw std::invalid_argument("unknown --noise=" + noise);
         const std::string inner = argValue(argc, argv, "inner", "square");
         bool d4_test = false;
         for (int i = 1; i < argc; ++i) d4_test = d4_test || std::string(argv[i]) == "--self-test-d4";
-        if (inner == "d4" || d4_test) return runD4(argc, argv);
-        if (inner != "square") throw std::invalid_argument("--inner must be square|d4");
+        if (inner == "d4" || inner == "hex" || inner == "tess" || inner == "sq2d" || d4_test) return runD4(argc, argv);
+        if (inner != "square") throw std::invalid_argument("--inner must be square|d4|hex|tess|sq2d");
         std::vector<int> ds;
         for (double x : parseRange(argValue(argc, argv, "d", "5,7,9"))) ds.push_back(static_cast<int>(x));
         std::vector<double> sigmas;
