@@ -1,0 +1,3 @@
+d,sigma,db,decoder,shots,seed,fail_x,fail_z,ler_x,ler_x_lo,ler_x_hi,ler_z,ler_mean,seconds,algo,nonconv,inner,fail_any,corr_first,noise,sigma_meas,p_meas,rounds
+11,0.43,4.320330932,correlated,2000000,20261216,0,0,0,2.117582368e-22,1.920725721e-06,0,0,4720.498098,mwpm,0,d4,0,both,phenomenological,0.43,0.0393037216,11
+11,0.44,4.120646514,correlated,2000000,20261216,17,10,8.5e-06,5.307239827e-06,1.361345324e-05,5e-06,6.75e-06,4807.154909,mwpm,0,d4,27,both,phenomenological,0.44,0.04399356508,11

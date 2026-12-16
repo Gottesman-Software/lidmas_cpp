@@ -1,0 +1,15 @@
+{
+  "tool": "lidmas_gkp",
+  "decoder": "analog",
+  "algo": "mwpm",
+  "bp_iters": 30,
+  "shots": 4000000,
+  "seed": 20261214,
+  "threads": 20,
+  "mpi_ranks": 1,
+  "block_size": 1024,
+  "matching": "PyMatching sparse blossom (C++)",
+  "wall_seconds": 15.041,
+  "model": "code-capacity surface-GKP, iid Gaussian shifts, ideal GKP syndrome",
+  "conventions": "vacuum variance 1/2; s_dB=-10log10(Delta^2); sigma^2=Delta^2/2"
+}

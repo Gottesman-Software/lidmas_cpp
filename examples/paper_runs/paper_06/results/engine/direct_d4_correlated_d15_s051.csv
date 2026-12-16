@@ -1,0 +1,2 @@
+d,sigma,db,decoder,shots,seed,fail_x,fail_z,ler_x,ler_x_lo,ler_x_hi,ler_z,ler_mean,seconds,algo,nonconv,inner,fail_any,fail_x_pass1
+15,0.51,2.838296521,correlated,10000000,20261214,144,77,1.44e-05,1.223229854e-05,1.695183613e-05,7.7e-06,1.105e-05,647.7048315,mwpm,0,d4,221,875
