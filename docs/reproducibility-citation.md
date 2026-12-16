@@ -43,7 +43,7 @@ Citation metadata is in `CITATION.cff` (GitHub shows it under "Cite this
 repository"). Suggested software citation:
 
 ```text
-Wayo, D. D. K. (2026). LiDMaS+ (Version 1.3.0) [Computer software].
+Wayo, D. D. K. (2026). LiDMaS+ (Version 1.4.0) [Computer software].
 https://github.com/Gottesman-Software/lidmas_cpp
 ```
 

@@ -1,0 +1,15 @@
+{
+  "tool": "lidmas_gkp",
+  "inner": "d4",
+  "decoder": "hard",
+  "algo": "mwpm",
+  "shots": 2000000,
+  "seed": 20261206,
+  "threads": 12,
+  "mpi_ranks": 1,
+  "block_size": 1024,
+  "matching": "PyMatching sparse blossom (C++)",
+  "wall_seconds": 1.90358,
+  "model": "code-capacity surface code with two-mode D4 GKP data qubits, iid Gaussian shifts on every quadrature, ideal GKP syndrome",
+  "conventions": "hbar=1; stabilizer lattice sqrt(2 pi) D4; s_dB=-10log10(2 sigma^2)"
+}

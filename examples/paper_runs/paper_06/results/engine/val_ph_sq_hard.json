@@ -1,0 +1,16 @@
+{
+  "tool": "lidmas_gkp",
+  "noise": "phenomenological",
+  "decoder": "hard",
+  "algo": "mwpm",
+  "bp_iters": 30,
+  "shots": 1000000,
+  "seed": 20261214,
+  "threads": 20,
+  "mpi_ranks": 1,
+  "block_size": 4096,
+  "matching": "PyMatching sparse blossom (C++)",
+  "wall_seconds": 2.95646,
+  "model": "phenomenological surface-GKP: rounds noisy syndrome rounds + 1 perfect round, per-round data/measurement flips from single-mode GKP rates",
+  "conventions": "vacuum variance 1/2; s_dB=-10log10(Delta^2); sigma^2=Delta^2/2"
+}

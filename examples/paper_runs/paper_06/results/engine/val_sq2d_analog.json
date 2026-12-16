@@ -1,0 +1,15 @@
+{
+  "tool": "lidmas_gkp",
+  "inner": "sq2d",
+  "decoder": "analog",
+  "algo": "mwpm",
+  "shots": 4000000,
+  "seed": 20261214,
+  "threads": 20,
+  "mpi_ranks": 1,
+  "block_size": 1024,
+  "matching": "PyMatching sparse blossom (C++)",
+  "wall_seconds": 20.3641,
+  "model": "code-capacity surface code with GKP data qubits of the given inner lattice, iid Gaussian shifts on every quadrature, ideal GKP syndrome",
+  "conventions": "hbar=1; stabilizer lattice sqrt(2 pi) D4; s_dB=-10log10(2 sigma^2)"
+}
