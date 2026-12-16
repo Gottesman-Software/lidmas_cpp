@@ -9,6 +9,7 @@
   <a href="https://github.com/Gottesman-Software/lidmas_cpp/actions/workflows/ci.yml"><img src="https://github.com/Gottesman-Software/lidmas_cpp/actions/workflows/ci.yml/badge.svg" /></a>
   <a href="https://gottesman-software.github.io/lidmas_cpp/"><img src="https://img.shields.io/website?url=https%3A%2F%2Fgottesman-software.github.io%2Flidmas_cpp%2F&label=docs&logo=github" /></a>
   <img src="https://img.shields.io/github/license/Gottesman-Software/lidmas_cpp?color=black" />
+  <a href="https://doi.org/10.5281/zenodo.24978249"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.24978249.svg" alt="DOI" /></a>
 </p>
 
 LiDMaS+ is an open-source toolkit for reproducible quantum error-correction simulation, with a focus on Gottesman–Kitaev–Preskill (GKP) codes. It takes a QEC experiment from a single JSON description, through a physical noise model and its digitization, to a decoder and a statistically sound logical error rate, and records enough metadata to rerun every result exactly.
@@ -162,6 +163,8 @@ Hardware Integration examples and commands are documented [here](https://gottesm
 
 ## User Interface
 
+![LiDMaS+ Studio: hard and analog MWPM decoding the same shot of a d = 17 planar surface-GKP code](docs/images/lidmas-studio.png)
+
 LiDMaS+ Studio ([`web/studio/`](web/studio/)) is a static web page that runs the C++ engine in the browser (WebAssembly) and shows surface-GKP decoding shot by shot, with thresholds and decoder comparisons; it needs no build step. The CLI and the Python modules above are the stable interfaces.
 
 ## Contributing
@@ -174,21 +177,7 @@ Bug reports, feature requests, and pull requests are welcome.
 
 ## Citation
 
-If you use LiDMaS+, cite the software release you used; citation metadata is in [`CITATION.cff`](CITATION.cff) (GitHub: "Cite this repository"). For the hardware-to-decoder architecture, cite:
-
-![paper_03 graphic](docs/images/paper_03_graphic.png)
-
-```bibtex
-@misc{wayo2026unifiedhardwaretodecoderarchitecturehybrid,
-  title={A Unified Hardware-to-Decoder Architecture for Hybrid Continuous-Variable and Discrete-Variable Quantum Error Correction in LiDMaS+},
-  author={Dennis Delali Kwesi Wayo and Chinonso Onah and Leonardo Goliatt and Sven Groppe},
-  year={2026},
-  eprint={2604.15389},
-  archivePrefix={arXiv},
-  primaryClass={quant-ph},
-  url={https://arxiv.org/abs/2604.15389}
-}
-```
+If you use LiDMaS+, cite the software release you used; citation metadata is in [`CITATION.cff`](CITATION.cff) (GitHub: "Cite this repository"). Every release is archived on Zenodo: the concept DOI [10.5281/zenodo.24978249](https://doi.org/10.5281/zenodo.24978249) covers all versions, and each release has its own version DOI (v1.4.0: [10.5281/zenodo.25278521](https://doi.org/10.5281/zenodo.25278521)).
 
 ## License
 
