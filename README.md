@@ -163,6 +163,8 @@ Hardware Integration examples and commands are documented [here](https://gottesm
 
 ## User Interface
 
+![LiDMaS+ Studio: hard and analog MWPM decoding the same shot of a d = 17 planar surface-GKP code](docs/images/lidmas-studio.png)
+
 LiDMaS+ Studio ([`web/studio/`](web/studio/)) is a static web page that runs the C++ engine in the browser (WebAssembly) and shows surface-GKP decoding shot by shot, with thresholds and decoder comparisons; it needs no build step. The CLI and the Python modules above are the stable interfaces.
 
 ## Contributing
@@ -175,21 +177,7 @@ Bug reports, feature requests, and pull requests are welcome.
 
 ## Citation
 
-If you use LiDMaS+, cite the software release you used; citation metadata is in [`CITATION.cff`](CITATION.cff) (GitHub: "Cite this repository"). Every release is archived on Zenodo: the concept DOI [10.5281/zenodo.24978249](https://doi.org/10.5281/zenodo.24978249) covers all versions, and each release has its own version DOI (v1.4.0: [10.5281/zenodo.25278521](https://doi.org/10.5281/zenodo.25278521)). For the hardware-to-decoder architecture, cite:
-
-![paper_03 graphic](docs/images/paper_03_graphic.png)
-
-```bibtex
-@misc{wayo2026unifiedhardwaretodecoderarchitecturehybrid,
-  title={A Unified Hardware-to-Decoder Architecture for Hybrid Continuous-Variable and Discrete-Variable Quantum Error Correction in LiDMaS+},
-  author={Dennis Delali Kwesi Wayo and Chinonso Onah and Leonardo Goliatt and Sven Groppe},
-  year={2026},
-  eprint={2604.15389},
-  archivePrefix={arXiv},
-  primaryClass={quant-ph},
-  url={https://arxiv.org/abs/2604.15389}
-}
-```
+If you use LiDMaS+, cite the software release you used; citation metadata is in [`CITATION.cff`](CITATION.cff) (GitHub: "Cite this repository"). Every release is archived on Zenodo: the concept DOI [10.5281/zenodo.24978249](https://doi.org/10.5281/zenodo.24978249) covers all versions, and each release has its own version DOI (v1.4.0: [10.5281/zenodo.25278521](https://doi.org/10.5281/zenodo.25278521)).
 
 ## License
 
