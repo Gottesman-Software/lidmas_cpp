@@ -44,8 +44,13 @@ repository"). Suggested software citation:
 
 ```text
 Wayo, D. D. K. (2026). LiDMaS+ (Version 1.4.0) [Computer software].
-https://github.com/Gottesman-Software/lidmas_cpp
+Zenodo. https://doi.org/10.5281/zenodo.25278521
 ```
+
+Each release has its own Zenodo version DOI (for v1.4.0,
+`10.5281/zenodo.25278521`); the concept DOI `10.5281/zenodo.24978249`
+covers all versions and resolves to the latest one. Cite the version DOI
+of the release you used.
 
 ## License
 

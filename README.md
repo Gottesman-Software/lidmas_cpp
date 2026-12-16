@@ -9,6 +9,7 @@
   <a href="https://github.com/Gottesman-Software/lidmas_cpp/actions/workflows/ci.yml"><img src="https://github.com/Gottesman-Software/lidmas_cpp/actions/workflows/ci.yml/badge.svg" /></a>
   <a href="https://gottesman-software.github.io/lidmas_cpp/"><img src="https://img.shields.io/website?url=https%3A%2F%2Fgottesman-software.github.io%2Flidmas_cpp%2F&label=docs&logo=github" /></a>
   <img src="https://img.shields.io/github/license/Gottesman-Software/lidmas_cpp?color=black" />
+  <a href="https://doi.org/10.5281/zenodo.24978249"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.24978249.svg" alt="DOI" /></a>
 </p>
 
 LiDMaS+ is an open-source toolkit for reproducible quantum error-correction simulation, with a focus on Gottesman–Kitaev–Preskill (GKP) codes. It takes a QEC experiment from a single JSON description, through a physical noise model and its digitization, to a decoder and a statistically sound logical error rate, and records enough metadata to rerun every result exactly.
@@ -174,7 +175,7 @@ Bug reports, feature requests, and pull requests are welcome.
 
 ## Citation
 
-If you use LiDMaS+, cite the software release you used; citation metadata is in [`CITATION.cff`](CITATION.cff) (GitHub: "Cite this repository"). For the hardware-to-decoder architecture, cite:
+If you use LiDMaS+, cite the software release you used; citation metadata is in [`CITATION.cff`](CITATION.cff) (GitHub: "Cite this repository"). Every release is archived on Zenodo: the concept DOI [10.5281/zenodo.24978249](https://doi.org/10.5281/zenodo.24978249) covers all versions, and each release has its own version DOI (v1.4.0: [10.5281/zenodo.25278521](https://doi.org/10.5281/zenodo.25278521)). For the hardware-to-decoder architecture, cite:
 
 ![paper_03 graphic](docs/images/paper_03_graphic.png)
 
