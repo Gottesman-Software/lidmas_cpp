@@ -27,6 +27,12 @@ LiDMaS+ is an open-source toolkit for reproducible quantum error-correction simu
 
 Full documentation: [gottesman-software.github.io/lidmas_cpp](https://gottesman-software.github.io/lidmas_cpp/).
 
+## User Interface
+
+![LiDMaS+ Studio: hard and analog MWPM decoding the same shot of a d = 17 planar surface-GKP code](docs/images/lidmas-studio.png)
+
+LiDMaS+ Studio ([`web/studio/`](web/studio/)) is a static web page that runs the C++ engine in the browser (WebAssembly) and shows surface-GKP decoding shot by shot, with thresholds and decoder comparisons; it needs no build step. The CLI and the Python modules below are the stable interfaces.
+
 ## Getting Started
 
 ### Prerequisites
@@ -160,12 +166,6 @@ Scripts for all of these are in [`examples/thesis/`](examples/thesis/); validati
 | Replay | Simulator framework replay | PennyLane / Qiskit / Cirq ecosystems | PennyLane, Qiskit, Cirq |
 
 Hardware Integration examples and commands are documented [here](https://gottesman-software.github.io/lidmas_cpp/hardware-integration/)
-
-## User Interface
-
-![LiDMaS+ Studio: hard and analog MWPM decoding the same shot of a d = 17 planar surface-GKP code](docs/images/lidmas-studio.png)
-
-LiDMaS+ Studio ([`web/studio/`](web/studio/)) is a static web page that runs the C++ engine in the browser (WebAssembly) and shows surface-GKP decoding shot by shot, with thresholds and decoder comparisons; it needs no build step. The CLI and the Python modules above are the stable interfaces.
 
 ## Contributing
 
