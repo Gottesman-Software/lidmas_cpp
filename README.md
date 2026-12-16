@@ -16,6 +16,7 @@ LiDMaS+ is an open-source toolkit for reproducible quantum error-correction simu
 ## What is in LiDMaS+
 
 - **Surface-GKP simulation.** Planar and rotated surface codes whose physical qubits are GKP modes under Gaussian displacement noise, with **code-capacity**, **phenomenological** (repeated noisy rounds) and **circuit-level** noise, and **hard** or **analog** (soft-information) decoding. Two independent implementations: a compact Python **reference simulator** (`lidmas.gkp_reference`) and an optimized **C++ engine** (`lidmas_gkp`, OpenMP) that agree at matched points.
+- **Multimode inner codes.** `lidmas_gkp --inner=d4|hex|tess` replaces the square GKP qubit by the two-mode D4 code, the one-mode hexagonal code or the two-mode tesseract code, with exact coset posteriors, correlated matching across the X and Z sectors (`--decoder=correlated`, symmetric with `--corr-first=both`), noisy syndrome measurements and noisy inner-code correction (`--anc-ratio`).
 - **Campaign IR.** A versioned JSON format (v0.1–v0.3) for complete campaigns: code, distances, noise model, physical parameters (σ, squeezing in dB, squeezing–loss grids), decoder and execution settings. The front end validates a campaign with path-level errors, compiles it into an inspectable run plan, and identifies it by a SHA-256 content hash.
 - **Logical circuits of GKP qubits** (IR v0.3). Preparation, Clifford gates (H, S, X, Z, CNOT, CZ), Steane- and Knill-type correction rounds, and measurement; the compiler derives the deterministic outcome parities from a stabilizer tableau and scores every shot against them.
 - **Decoders.** Minimum-weight perfect matching (exact on every instance), union-find, belief propagation, and belief-matching, on the same sector or space-time graphs.
@@ -142,7 +143,7 @@ Scripts for all of these are in [`examples/thesis/`](examples/thesis/); validati
 | `python/lidmas/` | Reference simulator, campaign IR, logical circuits, LLM4QEC |
 | `python/tests/` | Python test suite |
 | `examples/thesis/` | Campaigns (`campaigns/`), validation, agreement, budget and figure scripts |
-| `examples/paper_runs/` | Workflows of the published studies (`paper_01`–`paper_05`) |
+| `examples/paper_runs/` | Workflows of the paper studies (`paper_01`–`paper_06`) |
 | `hardware_integration/` | Hardware data converters and replay adapters |
 | `results/` | Archived summaries and manifests |
 | `docs/` | Documentation site sources and [release notes](docs/releases/) |
@@ -161,7 +162,7 @@ Hardware Integration examples and commands are documented [here](https://gottesm
 
 ## User Interface
 
-A graphical interface for LiDMaS+ is developed in Gottesman Studio, outside this repository; the CLI and the Python modules above are the stable interfaces.
+LiDMaS+ Studio ([`web/studio/`](web/studio/)) is a static web page that runs the C++ engine in the browser (WebAssembly) and shows surface-GKP decoding shot by shot, with thresholds and decoder comparisons; it needs no build step. The CLI and the Python modules above are the stable interfaces.
 
 ## Contributing
 
