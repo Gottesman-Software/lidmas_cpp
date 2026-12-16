@@ -262,7 +262,7 @@ if(LIDMAS_WITH_PYMATCHING)
     target_link_libraries(lidmas_pymatching PUBLIC libstim)
 
     add_executable(lidmas_gkp src/gkp_engine/lidmas_gkp.cpp src/gkp_engine/gkp_phenom.cpp
-                              src/gkp_engine/gkp_circuit.cpp)
+                              src/gkp_engine/gkp_circuit.cpp src/gkp_engine/gkp_d4.cpp)
     target_link_libraries(lidmas_gkp PRIVATE lidmas_pymatching)
     if(OpenMP_CXX_FOUND)
         target_link_libraries(lidmas_gkp PRIVATE OpenMP::OpenMP_CXX)
