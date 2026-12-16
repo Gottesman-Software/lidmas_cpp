@@ -230,6 +230,32 @@ inline D4Sample sampleInner(Inner inner, std::mt19937_64& rng, std::normal_distr
     return {};
 }
 
+// Decode a given shift y (in units of sqrt(2 pi), four components; one-mode
+// codes use the first two) with posterior width sigma_post (physical units).
+inline D4Sample decodeInner(Inner inner, const std::array<double, 4>& y, double sigma_post, bool posterior) {
+    switch (inner) {
+        case Inner::D4: {
+            D4Sample out;
+            std::array<double, 4> r;
+            out.coset = closestCoset(y, r);
+            if (posterior) cosetWeights(r, sigma_post / kSqrt2Pi, out.w);
+            return out;
+        }
+        case Inner::Tess: {
+            std::array<double, 4> u;
+            for (int i = 0; i < 4; ++i) u[i] = y[i] * kSqrt2Pi / kTessSide;
+            return sampleTess(u, sigma_post / kTessSide, posterior);
+        }
+        case Inner::Hex:
+        case Inner::Sq2d:
+            return sampleLattice2(inner == Inner::Hex ? hexLattice() : squareLattice(), y[0] * kSqrt2Pi,
+                                  y[1] * kSqrt2Pi, sigma_post, posterior);
+    }
+    return {};
+}
+
+inline int modesOf(Inner inner) { return (inner == Inner::D4 || inner == Inner::Tess) ? 4 : 2; }
+
 inline double ratio(double num, double den) { return den > 0.0 ? num / den : 0.0; }
 
 // Matching that returns the correction of every qubit. The graph is rebuilt
@@ -677,17 +703,29 @@ double innerFlipProbability(Inner inner, double sigma) {
     throw std::invalid_argument("--decoder=hard with phenomenological noise needs --inner=sq2d|tess");
 }
 
+// anc_ratio > 0: noisy inner correction. The inner syndrome of every noisy
+// round is read with a Gaussian error eta of width anc_ratio * sigma per
+// quadrature; the correction then leaves the logical coset of the closest
+// point to the noisy reading and carries the shift -eta into the next round.
+// The final (perfect) round reads the inner syndrome without error. The
+// decoder uses the posterior with the total variance sigma^2 plus the two
+// ancilla variances that enter the reading, and ignores the correlation
+// between consecutive rounds.
 D4Counts runD4PhenomPoint(const PlanarCode& code, Inner inner, double sigma, double p_meas, int rounds,
                           D4Decoder mode, int passes, int order, uint64_t seed, int d, int point, long long shots,
-                          int threads) {
+                          int threads, double anc_ratio = 0.0) {
     const int n = code.n;
     const int layers = rounds + 1;
     const size_t N = static_cast<size_t>(layers) * n;
     const int mx = code.x_errors.num_checks, mz = code.z_errors.num_checks;
     const double pmc = std::clamp(p_meas, 1e-15, 0.5);
     const double wt = std::log((1.0 - pmc) / pmc);
+    if (anc_ratio > 0.0 && mode == D4Decoder::Hard)
+        throw std::invalid_argument("--anc-ratio needs --decoder=analog|correlated");
     const double p_hard = mode == D4Decoder::Hard ? innerFlipProbability(inner, sigma) : 0.0;
     const bool corr = mode == D4Decoder::Correlated;
+    const double sa = anc_ratio * sigma;
+    const int nm = modesOf(inner);
     const long long nblocks = (shots + kBlockPhenom - 1) / kBlockPhenom;
     const long long nmine = ownedBlocks(nblocks);
     long long fx = 0, fz = 0, fa = 0;
@@ -702,6 +740,8 @@ D4Counts runD4PhenomPoint(const PlanarCode& code, Inner inner, double sigma, dou
         std::vector<double> p(N);
         std::vector<std::array<double, 4>> post(N);
         std::uniform_real_distribution<double> unif(0.0, 1.0);
+        std::vector<std::array<double, 4>> carry(n);
+        std::normal_distribution<double> anc(0.0, sa > 0.0 ? sa / kSqrt2Pi : 1.0);
 
 #ifdef LIDMAS_OPENMP_ENABLED
 #pragma omp for schedule(dynamic, 1)
@@ -714,10 +754,26 @@ D4Counts runD4PhenomPoint(const PlanarCode& code, Inner inner, double sigma, dou
             for (long long sh = 0; sh < s_end; ++sh) {
                 std::fill(detx.begin(), detx.end(), 0);
                 std::fill(detz.begin(), detz.end(), 0);
+                if (sa > 0.0)
+                    for (auto& c : carry) c = {0.0, 0.0, 0.0, 0.0};
                 for (int l = 0; l < layers; ++l)
                     for (int q = 0; q < n; ++q) {
                         const size_t i = static_cast<size_t>(l) * n + q;
-                        const D4Sample smp = sampleInner(inner, rng, gauss, sigma, true);
+                        D4Sample smp;
+                        if (sa <= 0.0) {
+                            smp = sampleInner(inner, rng, gauss, sigma, true);
+                        } else {
+                            const bool noisy = l < rounds;
+                            const bool carried = l > 0;
+                            std::array<double, 4> y{};
+                            for (int j = 0; j < nm; ++j) {
+                                const double eta = noisy ? anc(rng) : 0.0;
+                                y[j] = carry[q][j] + gauss(rng) + eta;
+                                carry[q][j] = -eta;
+                            }
+                            const double var = sigma * sigma + (noisy ? sa * sa : 0.0) + (carried ? sa * sa : 0.0);
+                            smp = decodeInner(inner, y, std::sqrt(var), true);
+                        }
                         flipx[i] = (smp.coset & 1) ? 1 : 0;
                         flipz[i] = (smp.coset & 2) ? 1 : 0;
                         post[i] = smp.w;
@@ -862,9 +918,11 @@ int runD4(int argc, char** argv) {
         if (!sm_arg.empty()) sm = parseRange(sm_arg);
         if (sm.size() != sigmas.size()) throw std::invalid_argument("--sigma-meas must pair with --sigma");
         const std::string rounds_arg = argValue(argc, argv, "rounds", "");
+        const double anc_ratio = std::stod(argValue(argc, argv, "anc-ratio", "0"));
+        if (anc_ratio < 0.0) throw std::invalid_argument("--anc-ratio must be >= 0");
         std::ofstream pcsv(rootPath(out));
         pcsv << "d,sigma,db,decoder,shots,seed,fail_x,fail_z,ler_x,ler_x_lo,ler_x_hi,ler_z,ler_mean,seconds,algo,nonconv,"
-                "inner,fail_any,corr_first,noise,sigma_meas,p_meas,rounds\n";
+                "inner,fail_any,corr_first,noise,sigma_meas,p_meas,rounds,anc_ratio\n";
         pcsv << std::setprecision(10);
         for (int d : ds) {
             const PlanarCode code = buildPlanarCode(d);
@@ -874,7 +932,7 @@ int runD4(int argc, char** argv) {
                 const auto t0 = std::chrono::steady_clock::now();
                 const D4Counts c = runD4PhenomPoint(code, inner, sigma, pmv, rounds, mode, passes,
                                                     first == "x" ? 0 : first == "z" ? 1 : 2, seed, d,
-                                                    static_cast<int>(si), shots, threads);
+                                                    static_cast<int>(si), shots, threads, anc_ratio);
                 const double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
                 double lo, hi;
                 wilson(c.fail_x, shots, lo, hi);
@@ -883,7 +941,7 @@ int runD4(int argc, char** argv) {
                      << ',' << lo << ',' << hi << ',' << double(c.fail_z) / shots << ','
                      << double(c.fail_x + c.fail_z) / (2.0 * shots) << ',' << secs << ",mwpm,0," << inner_name << ','
                      << c.fail_any << ',' << (mode == D4Decoder::Correlated ? first : std::string("-"))
-                     << ",phenomenological," << sm[si] << ',' << pmv << ',' << rounds << '\n';
+                     << ",phenomenological," << sm[si] << ',' << pmv << ',' << rounds << ',' << anc_ratio << '\n';
                 pcsv.flush();
                 if (isRoot())
                     std::cerr << inner_name << " phenom d=" << d << " sigma=" << sigma << " LER_X="

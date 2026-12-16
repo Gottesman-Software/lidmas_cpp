@@ -230,6 +230,8 @@ int main(int argc, char** argv) {
                    "           [--threads=T] --out=file.csv\n"
                    "lidmas_gkp --inner=d4|hex|tess --d=... --sigma=... --shots=N [--decoder=hard|analog|correlated]\n"
                    "           [--corr-passes=2..8] [--corr-first=x|z|both]   (correlated decoder)\n"
+                   "lidmas_gkp --noise=phenomenological --inner=d4|hex|tess|sq2d ... [--rounds=R] [--sigma-meas=...]\n"
+                   "           [--anc-ratio=L]   (noisy inner correction, ancilla shift L*sigma per quadrature)\n"
                    "           [--seed=S] [--threads=T] --out=file.csv     (two-mode D4 GKP data qubits)\n"
                    "lidmas_gkp --self-test-d4\n"
                    "lidmas_gkp --noise=phenomenological --d=... --sigma=... [--sigma-meas=...] [--rounds=R]\n"
