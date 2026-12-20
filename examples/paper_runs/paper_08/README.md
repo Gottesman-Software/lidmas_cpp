@@ -12,9 +12,10 @@ repository; this bundle adds the deep direct tests and the analysis scripts.
 
 | Path | Contents |
 |---|---|
-| `scripts/fits.py` | Fits of the scaling ansatz to the five budget campaigns, statistical errors (Sec. IV, Table III, Fig. 1) |
-| `scripts/direct.py` | Collects all 37 direct-test points, recomputes the predictions (Sec. V, Table IV, Fig. 2, Appendix A) |
-| `scripts/budgets.py` | Budget tables and the squeezing–loss map (Sec. VI, Tables V–VI, Fig. 3) |
+| `scripts/fits.py` | Fits of the scaling ansatz to the five budget campaigns, statistical errors (Sec. IV, fit table and figure) |
+| `scripts/direct.py` | Collects all 37 direct-test points, recomputes the predictions (Sec. V, its table and figure, Appendix A) |
+| `scripts/budgets.py` | Budget tables and the squeezing–loss map (Sec. VI) |
+| `scripts/figures_extra.py` | Circuit-level threshold crossings (Sec. II) and required squeezing against distance (Sec. VI) |
 | `direct_1e9/campaigns/` | Campaigns of the deep direct tests: code capacity, hard decoding, at 10⁻⁹ for d = 13 and 21; circuit level, analog decoding, near 10⁻⁸ for d = 13; reproducibility rerun at d = 13 |
 | `direct_1e9/results/` | Their CSV outputs and manifests (with campaign hashes), the predictions recorded before each run (`predictions_*.json`), summaries, logs and the timing benchmark |
 | `outputs/` | What the three scripts write; identical to the tables and figures in the manuscript |
@@ -34,6 +35,7 @@ export PYTHONPATH=$PWD/python
 python examples/paper_runs/paper_08/scripts/fits.py . OUT
 python examples/paper_runs/paper_08/scripts/direct.py . examples/paper_runs/paper_08/direct_1e9 OUT
 python examples/paper_runs/paper_08/scripts/budgets.py . OUT
+python examples/paper_runs/paper_08/scripts/figures_extra.py . OUT
 ```
 
 ## Rerun a deep direct test
