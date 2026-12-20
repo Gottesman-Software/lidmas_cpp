@@ -11,6 +11,7 @@ This directory now contains the following paper bundles:
 - `paper_03/` (xanadu hardware-to-decoder replay and integration analyses)
 - `paper_04/` (PennyLane-vs-LiDMaS+ decoder interface comparison)
 - `paper_06/` (two-mode D4 GKP inner codes in the surface code, at equal mode count)
+- `paper_08/` (squeezing and loss budgets for the surface–GKP code at 10⁻⁶ and 10⁻⁹, with direct tests)
 
 Each bundle is self-contained and includes its own scripts, results directory, and helper tools.
 

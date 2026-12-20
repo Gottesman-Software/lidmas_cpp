@@ -1,0 +1,8 @@
+{
+ "note": "Predictions of the budget-cc-hard fit (fit used d<=13 only), recorded before running direct-cc-hard-d21-1e9. Per-sector p_L pooled over X and Z.",
+ "recorded_utc": "2026-12-18",
+ "fit": "results/thesis_tolerance/budget/tolerance_fits.json#fits/budget-cc-hard",
+ "fit_campaign_hash": "800342652238e61d0445ffd3a45656e61395917077e668a598ddfe0605f2ba5d",
+ "d21": {"sigma_req_1e-9": 0.3758, "sigma_req_1e-9_delta0": 0.3740,
+         "pred": {"0.375": 8.49e-10}, "pred_delta0": {"0.375": 1.22e-09}}
+}

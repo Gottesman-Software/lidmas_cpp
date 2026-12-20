@@ -1,0 +1,18 @@
+{
+ "campaign": "campaigns/direct_circuit_analog_d13_1e8.json",
+ "campaign_hash": "8ad3d4d4d3903b07072f6885bcae85954b9645bebab8a263fb8c80afd5fc857f",
+ "csv": "results/thesis_circuit/direct-circuit-analog-d13-1e8.csv",
+ "model": "circuit level (Noh-Chamberland), analog, sigma_circuit=0", "d": 13,
+ "shots_per_sector": 1500000000, "seed": 223,
+ "points": [
+  {"sigma_gkp": 0.150, "dB": 13.468, "fail_x": 9, "fail_z": 11, "pooled_pL": 6.67e-09, "wilson95": [4.32e-09, 1.03e-08],
+   "pred_fit": 1.53e-08, "pred_delta0": 2.04e-08, "pred_d7": 8.45e-09, "pred_low": 1.87e-08, "fit_over_measured": 2.30, "dDB_fit_conservative": 0.095,
+   "dB_1e-8_scaled": 13.42, "dB_1e-8_range95": [13.37, 13.47], "seconds": 44783},
+  {"sigma_gkp": 0.152, "dB": 13.353, "fail_x": 27, "fail_z": 26, "pooled_pL": 1.77e-08, "wilson95": [1.35e-08, 2.31e-08],
+   "pred_fit": 4.13e-08, "pred_delta0": 5.33e-08, "pred_d7": 2.38e-08, "pred_low": 4.91e-08, "fit_over_measured": 2.33, "dDB_fit_conservative": 0.099,
+   "dB_1e-8_scaled": 13.42, "dB_1e-8_range95": [13.39, 13.45], "seconds": 44148}
+ ],
+ "exponent_measured_two_points": 2.08, "exponent_fit_d13": 2.11,
+ "dB_1e-8_fit": 13.52, "dB_1e-8_variants": {"delta0": 13.55, "d7": 13.45, "low": 13.54},
+ "note": "Predictions recorded 2026-12-19T04:58Z before the run. 1e-8 location from shifting the fitted curve through each measured point (fit slope; the measured two-point slope agrees). 16 threads."
+}

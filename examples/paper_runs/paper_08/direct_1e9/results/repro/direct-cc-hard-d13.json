@@ -1,0 +1,56 @@
+{
+  "tool": "lidmas_gkp",
+  "decoder": "hard",
+  "algo": "mwpm",
+  "bp_iters": 30,
+  "shots": 100000000,
+  "seed": 41,
+  "threads": 16,
+  "mpi_ranks": 1,
+  "block_size": 1024,
+  "matching": "PyMatching sparse blossom (C++)",
+  "wall_seconds": 173.696,
+  "model": "code-capacity surface-GKP, iid Gaussian shifts, ideal GKP syndrome",
+  "conventions": "vacuum variance 1/2; s_dB=-10log10(Delta^2); sigma^2=Delta^2/2",
+  "campaign": {
+    "ir_version": "0.2",
+    "name": "direct-cc-hard-d13",
+    "program": {
+      "code": "planar_surface",
+      "distances": [
+        13
+      ],
+      "noise_model": "code_capacity",
+      "sectors": [
+        "X",
+        "Z"
+      ]
+    },
+    "physics": {
+      "parameterization": "sigma",
+      "values": [
+        0.36,
+        0.37,
+        0.38
+      ],
+      "conventions": "vac1/2;sdb=-10log10(D2);s2=D2/2"
+    },
+    "decoder": {
+      "name": "mwpm",
+      "mode": "hard",
+      "prior": "matched"
+    },
+    "execution": {
+      "engine": "cpp",
+      "shots": 100000000,
+      "seed": 41,
+      "threads": 16,
+      "tier": "T2"
+    },
+    "record": {
+      "out_dir": "results/repro"
+    }
+  },
+  "campaign_hash": "5451ee9dfc14e832a81f13257f7eb6779c08e8294dcaa3844618ccf35b492f43",
+  "ir_version": "0.2"
+}

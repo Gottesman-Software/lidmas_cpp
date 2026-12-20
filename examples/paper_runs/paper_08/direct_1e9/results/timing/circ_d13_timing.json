@@ -1,0 +1,18 @@
+{
+  "tool": "lidmas_gkp",
+  "noise": "circuit_level",
+  "model": "circuit-level surface-GKP (Noh & Chamberland 2020, App. B)",
+  "decoder": "analog",
+  "algo": "mwpm",
+  "bp_iters": 30,
+  "weights": "log((1-p)/p), exact widths from covariance propagation",
+  "order": "br_tl",
+  "shots": 200000,
+  "seed": 7,
+  "threads": 4,
+  "mpi_ranks": 1,
+  "block_size": 256,
+  "matching": "PyMatching sparse blossom (C++)",
+  "wall_seconds": 23.571,
+  "conventions": "vacuum variance 1/2; s_dB=-10log10(2 sigma_gkp^2)"
+}
