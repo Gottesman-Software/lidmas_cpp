@@ -1,0 +1,10 @@
+{
+ "campaign": "campaigns/direct_cc_hard_d21_1e9.json",
+ "csv": "results/thesis_tolerance/direct-cc-hard-d21-1e9.csv",
+ "d": 21, "sigma": 0.375, "shots_per_sector": 20000000000, "seed": 103,
+ "fail_x": 11, "fail_z": 12, "pooled_pL": 5.75e-10, "wilson95": [3.83e-10, 8.63e-10],
+ "pred_fit": 8.49e-10, "pred_delta0": 1.22e-09, "fit_over_measured": 1.48, "delta0_over_measured": 2.13,
+ "sigma_1e-9_from_measured_scaled_fit": 0.3777, "dB_1e-9": 5.45, "dB_1e-9_range95": [5.40, 5.49],
+ "dB_1e-9_fit": 5.49, "dB_1e-9_fit_delta0": 5.53,
+ "note": "1e-9 location obtained by scaling the fitted curve through the single measured point (fit slope assumed); runtime 31964 s on 16 threads."
+}

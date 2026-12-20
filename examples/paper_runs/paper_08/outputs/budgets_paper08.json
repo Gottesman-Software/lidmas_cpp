@@ -1,0 +1,338 @@
+{
+ "budget-cc-hard|1e-06|13": {
+  "db": 5.520341109017784,
+  "model": 0.031707998678174754,
+  "stat": 0.007863072800688455,
+  "unc": 0.031707998678174754,
+  "stat_dominant": false,
+  "inside": true
+ },
+ "budget-cc-hard|1e-06|21": {
+  "db": 4.631441564063648,
+  "model": 0.0003126559931230233,
+  "stat": 0.006358762715193098,
+  "unc": 0.006358762715193098,
+  "stat_dominant": true,
+  "inside": true
+ },
+ "budget-cc-hard|1e-06|31": {
+  "db": 4.0845129792157175,
+  "model": 0.040061377322802016,
+  "stat": 0.009612197719123429,
+  "unc": 0.040061377322802016,
+  "stat_dominant": false,
+  "inside": true
+ },
+ "budget-cc-hard|1e-09|13": {
+  "db": 6.63437434112348,
+  "model": 0.058867314313164165,
+  "stat": 0.01304227561226426,
+  "unc": 0.058867314313164165,
+  "stat_dominant": false,
+  "inside": false
+ },
+ "budget-cc-hard|1e-09|21": {
+  "db": 5.490429844128294,
+  "model": 0.042616408627917934,
+  "stat": 0.010301960987924913,
+  "unc": 0.042616408627917934,
+  "stat_dominant": false,
+  "inside": true
+ },
+ "budget-cc-hard|1e-09|31": {
+  "db": 4.7512181268732725,
+  "model": 0.0055742702853018855,
+  "stat": 0.007926833573684079,
+  "unc": 0.007926833573684079,
+  "stat_dominant": true,
+  "inside": true
+ },
+ "budget-cc-analog|1e-06|13": {
+  "db": 4.107701583242493,
+  "model": 0.026934053117147805,
+  "stat": 0.011884077948828725,
+  "unc": 0.026934053117147805,
+  "stat_dominant": false,
+  "inside": true
+ },
+ "budget-cc-analog|1e-06|21": {
+  "db": 3.3641655510569137,
+  "model": 0.004167002702434086,
+  "stat": 0.00812120693993299,
+  "unc": 0.00812120693993299,
+  "stat_dominant": true,
+  "inside": true
+ },
+ "budget-cc-analog|1e-06|31": {
+  "db": 2.9194296562887585,
+  "model": 0.025447313366803392,
+  "stat": 0.010908300642844551,
+  "unc": 0.025447313366803392,
+  "stat_dominant": false,
+  "inside": true
+ },
+ "budget-cc-analog|1e-09|13": {
+  "db": 5.0717784261306145,
+  "model": 0.04958716514366923,
+  "stat": 0.02008890394353069,
+  "unc": 0.04958716514366923,
+  "stat_dominant": false,
+  "inside": false
+ },
+ "budget-cc-analog|1e-09|21": {
+  "db": 4.081612897182002,
+  "model": 0.03771783266668116,
+  "stat": 0.015345921996582374,
+  "unc": 0.03771783266668116,
+  "stat_dominant": false,
+  "inside": true
+ },
+ "budget-cc-analog|1e-09|31": {
+  "db": 3.4623440956393297,
+  "model": 0.009110604452889692,
+  "stat": 0.010331936337570864,
+  "unc": 0.010331936337570864,
+  "stat_dominant": true,
+  "inside": true
+ },
+ "budget-phenom|1e-06|13": {
+  "db": 6.452935650160237,
+  "model": 0.08419885710042685,
+  "stat": 0.02533590613809863,
+  "unc": 0.08419885710042685,
+  "stat_dominant": false,
+  "inside": true
+ },
+ "budget-phenom|1e-06|21": {
+  "db": 5.849681735577082,
+  "model": 0.03222830701479751,
+  "stat": 0.017253384886619802,
+  "unc": 0.03222830701479751,
+  "stat_dominant": false,
+  "inside": false
+ },
+ "budget-phenom|1e-06|31": {
+  "db": 5.512223063551447,
+  "model": 0.13918677201364016,
+  "stat": 0.03668024951877483,
+  "unc": 0.13918677201364016,
+  "stat_dominant": false,
+  "inside": false
+ },
+ "budget-phenom|1e-09|13": {
+  "db": 7.237908389841353,
+  "model": 0.20124315905087187,
+  "stat": 0.05541216357366632,
+  "unc": 0.20124315905087187,
+  "stat_dominant": false,
+  "inside": true
+ },
+ "budget-phenom|1e-09|21": {
+  "db": 6.402779202976655,
+  "model": 0.09823969254698461,
+  "stat": 0.0291283418288633,
+  "unc": 0.09823969254698461,
+  "stat_dominant": false,
+  "inside": true
+ },
+ "budget-phenom|1e-09|31": {
+  "db": 5.915928288394045,
+  "model": 0.01869967302095432,
+  "stat": 0.018179838510432287,
+  "unc": 0.01869967302095432,
+  "stat_dominant": false,
+  "inside": true
+ },
+ "circuit-budget-hard|1e-06|13": {
+  "db": 14.354101830740627,
+  "model": 0.03468891480198444,
+  "stat": 0.033138529754172724,
+  "unc": 0.03468891480198444,
+  "stat_dominant": false,
+  "inside": true
+ },
+ "circuit-budget-hard|1e-06|21": {
+  "db": 13.817370029103845,
+  "model": 0.0455849138789155,
+  "stat": 0.029070022265992937,
+  "unc": 0.0455849138789155,
+  "stat_dominant": false,
+  "inside": true
+ },
+ "circuit-budget-hard|1e-06|31": {
+  "db": 13.484536851086226,
+  "model": 0.05602876794099565,
+  "stat": 0.021666068659206613,
+  "unc": 0.05602876794099565,
+  "stat_dominant": false,
+  "inside": true
+ },
+ "circuit-budget-hard|1e-09|13": {
+  "db": 15.260216845794242,
+  "model": 0.054424960399058975,
+  "stat": 0.051050785847818476,
+  "unc": 0.054424960399058975,
+  "stat_dominant": false,
+  "inside": false
+ },
+ "circuit-budget-hard|1e-09|21": {
+  "db": 14.497448011276315,
+  "model": 0.05769759197157143,
+  "stat": 0.05019605161933681,
+  "unc": 0.05769759197157143,
+  "stat_dominant": false,
+  "inside": true
+ },
+ "circuit-budget-hard|1e-09|31": {
+  "db": 14.002972433491085,
+  "model": 0.05938729807255072,
+  "stat": 0.04077234036846509,
+  "unc": 0.05938729807255072,
+  "stat_dominant": false,
+  "inside": true
+ },
+ "circuit-budget-analog|1e-06|13": {
+  "db": 12.96031128499611,
+  "model": 0.04918436086903277,
+  "stat": 0.03250107016498925,
+  "unc": 0.04918436086903277,
+  "stat_dominant": false,
+  "inside": true
+ },
+ "circuit-budget-analog|1e-06|21": {
+  "db": 12.450797332929282,
+  "model": 0.05343600359700318,
+  "stat": 0.022700979733925996,
+  "unc": 0.05343600359700318,
+  "stat_dominant": false,
+  "inside": true
+ },
+ "circuit-budget-analog|1e-06|31": {
+  "db": 12.150817044524707,
+  "model": 0.04556815877894849,
+  "stat": 0.014192553252019083,
+  "unc": 0.04556815877894849,
+  "stat_dominant": false,
+  "inside": true
+ },
+ "circuit-budget-analog|1e-09|13": {
+  "db": 13.77097675205527,
+  "model": 0.07501222425454834,
+  "stat": 0.05423506053019511,
+  "unc": 0.07501222425454834,
+  "stat_dominant": false,
+  "inside": false
+ },
+ "circuit-budget-analog|1e-09|21": {
+  "db": 13.037631699093343,
+  "model": 0.08401521137529322,
+  "stat": 0.04563635821040783,
+  "unc": 0.08401521137529322,
+  "stat_dominant": false,
+  "inside": true
+ },
+ "circuit-budget-analog|1e-09|31": {
+  "db": 12.587070267579874,
+  "model": 0.07403721714461575,
+  "stat": 0.031834924284932724,
+  "unc": 0.07403721714461575,
+  "stat_dominant": false,
+  "inside": true
+ },
+ "circuit-budget-analog-eta999|1e-06|13": {
+  "db": 13.69436461412825,
+  "model": 0.049708700447192555,
+  "stat": 0.03704051761923472,
+  "unc": 0.049708700447192555,
+  "stat_dominant": false,
+  "inside": true
+ },
+ "circuit-budget-analog-eta999|1e-06|21": {
+  "db": 13.133403156262508,
+  "model": 0.05697606070687122,
+  "stat": 0.027107531590153916,
+  "unc": 0.05697606070687122,
+  "stat_dominant": false,
+  "inside": true
+ },
+ "circuit-budget-analog-eta999|1e-06|31": {
+  "db": 12.799509643511726,
+  "model": 0.05112689274780813,
+  "stat": 0.017182212121626187,
+  "unc": 0.05112689274780813,
+  "stat_dominant": false,
+  "inside": true
+ },
+ "circuit-budget-analog-eta999|1e-09|13": {
+  "db": 14.576043555146725,
+  "model": 0.07348609319791422,
+  "stat": 0.05972482683855784,
+  "unc": 0.07348609319791422,
+  "stat_dominant": false,
+  "inside": false
+ },
+ "circuit-budget-analog-eta999|1e-09|21": {
+  "db": 13.78064075216141,
+  "model": 0.08563210713538183,
+  "stat": 0.0518750967988183,
+  "unc": 0.08563210713538183,
+  "stat_dominant": false,
+  "inside": true
+ },
+ "circuit-budget-analog-eta999|1e-09|31": {
+  "db": 13.2852807391147,
+  "model": 0.07825227937432899,
+  "stat": 0.03748357543555513,
+  "unc": 0.07825227937432899,
+  "stat_dominant": false,
+  "inside": true
+ },
+ "circuit-budget-analog-eta998|1e-06|13": {
+  "db": 14.632024461923173,
+  "model": 0.0457467423618354,
+  "stat": 0.05323086308575826,
+  "unc": 0.05323086308575826,
+  "stat_dominant": true,
+  "inside": true
+ },
+ "circuit-budget-analog-eta998|1e-06|21": {
+  "db": 13.983073679617755,
+  "model": 0.024166290095053,
+  "stat": 0.03162389268344546,
+  "unc": 0.03162389268344546,
+  "stat_dominant": true,
+  "inside": true
+ },
+ "circuit-budget-analog-eta998|1e-06|31": {
+  "db": 13.59466551112135,
+  "model": 0.03563124445729393,
+  "stat": 0.02117590471021249,
+  "unc": 0.03563124445729393,
+  "stat_dominant": false,
+  "inside": true
+ },
+ "circuit-budget-analog-eta998|1e-09|13": {
+  "db": 15.637283449096014,
+  "model": 0.0811521824142698,
+  "stat": 0.09369001082465178,
+  "unc": 0.09369001082465178,
+  "stat_dominant": true,
+  "inside": false
+ },
+ "circuit-budget-analog-eta998|1e-09|21": {
+  "db": 14.732953090537645,
+  "model": 0.06735028490823503,
+  "stat": 0.07414537841913725,
+  "unc": 0.07414537841913725,
+  "stat_dominant": true,
+  "inside": true
+ },
+ "circuit-budget-analog-eta998|1e-09|31": {
+  "db": 14.16376279541974,
+  "model": 0.040195598692701395,
+  "stat": 0.047025111116537927,
+  "unc": 0.047025111116537927,
+  "stat_dominant": true,
+  "inside": true
+ }
+}

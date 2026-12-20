@@ -1,0 +1,26 @@
+{
+ "note": "Predictions of the circuit-budget-analog fit (fit used d<=13, sigma_gkp 0.15-0.18 but no failures at d=13 below 0.165), recorded before running direct-circuit-analog-d13-1e8. Per-sector p_L pooled over X and Z; sigma_circuit=0 (GKP noise only).",
+ "recorded_utc": "2026-12-19T04:58:19+00:00",
+ "fit": "results/thesis_circuit/budget/circuit_fits.json#circuit-budget-analog",
+ "fit_campaign_hash": "37089fd734ef96db10917bbbefee3b0d0c87b5ae74830e9860a6cbadb7a58279",
+ "d13": {
+  "sigma_req_1e-8": 0.1492,
+  "db_req_1e-8": 13.517,
+  "pred": {
+   "0.15": 1.53e-08,
+   "0.152": 4.13e-08
+  },
+  "pred_alt": {
+   "0.15": 2.04e-08,
+   "0.152": 5.33e-08
+  },
+  "pred_alt_d7": {
+   "0.15": 8.45e-09,
+   "0.152": 2.38e-08
+  },
+  "pred_alt_low": {
+   "0.15": 1.87e-08,
+   "0.152": 4.91e-08
+  }
+ }
+}
