@@ -12,6 +12,9 @@ identifiers:
   - type: doi
     value: 10.5281/zenodo.24978249
     description: "Concept DOI: all versions, resolves to the latest release"
+  - type: doi
+    value: 10.5281/zenodo.25462408
+    description: "Version DOI of release 1.4.1"
 license: MIT
 repository-code: "https://github.com/Gottesman-Software/lidmas_cpp"
 url: "https://gottesman-software.github.io/lidmas_cpp/"
