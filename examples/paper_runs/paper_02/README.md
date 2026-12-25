@@ -5,6 +5,11 @@ Manuscript title:
 
 - `Decoder Dependence in Surface-Code Threshold Estimation with Native Gottesman-Kitaev-Preskill Digitization and Parallelized Sampling`
 
+**The data and scripts of the current manuscript are in
+[`revision_2026/`](revision_2026/README.md).** The shell workflow described
+below belongs to the first version of the manuscript and does not produce its
+current figures or numbers.
+
 The workflow first appears in release `v1.1.0` and lives under:
 
 - `examples/paper_runs/paper_02/`

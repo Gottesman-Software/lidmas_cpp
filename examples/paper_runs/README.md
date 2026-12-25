@@ -7,7 +7,7 @@ This directory contains paper-oriented workflows for the decoder-comparison manu
 This directory now contains the following paper bundles:
 
 - `paper_01/` (frozen scripts and results for reviewers)
-- `paper_02/` (current working paper, scripts can diverge)
+- `paper_02/` (decoder dependence of GKP surface-code thresholds; current data and scripts in `revision_2026/`)
 - `paper_03/` (xanadu hardware-to-decoder replay and integration analyses)
 - `paper_04/` (PennyLane-vs-LiDMaS+ decoder interface comparison)
 - `paper_06/` (two-mode D4 GKP inner codes in the surface code, at equal mode count)
