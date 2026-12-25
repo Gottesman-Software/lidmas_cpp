@@ -1,11 +1,11 @@
-"""Belief propagation in the native GKP mode of the surface engine (`lidmas`).
+"""Belief propagation in the surface engine (`lidmas`): GKP mode and replay.
 
-The GKP path decodes the two CSS sectors in separate calls. BP must return the
-correction of the sector it was asked for, and it needs the flip probability of
-the GKP channel as its prior. With either one missing, BP fails on almost every
-non-trivial syndrome. Skipped if the lidmas binary is not available.
+Both paths decode the two CSS sectors in separate calls. BP must return the
+correction of the sector it was asked for, and in GKP mode it needs the flip
+probability of the channel as its prior. Skipped if the lidmas binary is not available.
 """
 import csv
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -35,3 +35,17 @@ def test_bp_decodes_both_sectors(tmp_path):
     # More than a quarter of the trials contain an error at this point. BP
     # corrects most of them; LiDMaS+ 1.4.1 gives 0.155 here.
     assert float(mwpm["ler"]) < float(bp["ler"]) < 0.05
+
+
+def test_bp_replay_answers_x_checks(tmp_path):
+    cfg = json.loads((ROOT / "schemas/surface_decoder_adapter_config.json").read_text())
+    (tmp_path / "cfg.json").write_text(json.dumps({**cfg, "distance": 5, "decoder_name": "bp"}))
+    req = {"code_id": "surface_d5", "round_index": 0, "n_qubits": 41,
+           "events": [{"type": "X", "index": 0, "time_ns": 0}],
+           "noise": {"gate_error_rate": 0.004}, "metadata": {}}
+    (tmp_path / "req.ndjson").write_text(json.dumps(req) + "\n")
+    subprocess.run([str(BIN), "--decoder_io_replay", "--decoder_io_in=req.ndjson", "--decoder_io_out=resp.ndjson",
+                    "--decoder_io_config=cfg.json"], check=True, capture_output=True, cwd=tmp_path)
+    corr = json.loads((tmp_path / "resp.ndjson").read_text())["correction"]
+    assert corr["qubit_flips_z"]  # empty in LiDMaS+ 1.4.1
+    assert not corr.get("qubit_flips_x")
