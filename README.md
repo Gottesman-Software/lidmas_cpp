@@ -177,7 +177,7 @@ Bug reports, feature requests, and pull requests are welcome.
 
 ## Citation
 
-If you use LiDMaS+, cite the software release you used; citation metadata is in [`CITATION.cff`](CITATION.cff) (GitHub: "Cite this repository"). Every release is archived on Zenodo: the concept DOI [10.5281/zenodo.24978249](https://doi.org/10.5281/zenodo.24978249) covers all versions, and each release has its own version DOI (v1.4.1: [10.5281/zenodo.25462408](https://doi.org/10.5281/zenodo.25462408)).
+If you use LiDMaS+, cite the software release you used; citation metadata is in [`CITATION.cff`](CITATION.cff) (GitHub: "Cite this repository"). Every release is archived on Zenodo: the concept DOI [10.5281/zenodo.24978249](https://doi.org/10.5281/zenodo.24978249) covers all versions, and each release has its own version DOI (v1.4.2: [10.5281/zenodo.25626993](https://doi.org/10.5281/zenodo.25626993)).
 
 ## License
 

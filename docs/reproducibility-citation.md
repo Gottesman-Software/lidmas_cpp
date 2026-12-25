@@ -43,12 +43,12 @@ Citation metadata is in `CITATION.cff` (GitHub shows it under "Cite this
 repository"). Suggested software citation:
 
 ```text
-Wayo, D. D. K. (2026). LiDMaS+ (Version 1.4.1) [Computer software].
-Zenodo. https://doi.org/10.5281/zenodo.25462408
+Wayo, D. D. K. (2026). LiDMaS+ (Version 1.4.2) [Computer software].
+Zenodo. https://doi.org/10.5281/zenodo.25626993
 ```
 
-Each release has its own Zenodo version DOI (for v1.4.1,
-`10.5281/zenodo.25462408`); the concept DOI `10.5281/zenodo.24978249`
+Each release has its own Zenodo version DOI (for v1.4.2,
+`10.5281/zenodo.25626993`); the concept DOI `10.5281/zenodo.24978249`
 covers all versions and resolves to the latest one. Cite the version DOI
 of the release you used.
 
