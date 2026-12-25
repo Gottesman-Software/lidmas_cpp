@@ -91,6 +91,7 @@ add_executable(lidmas
         src/qec/QuantumCSSSimulator.cpp
         src/cv/gaussian_noise.hpp
         src/gkp/gkp_digitizer.hpp
+        src/gkp/gkp_flip_probability.hpp
         src/hybrid/hybrid_engine.hpp
         include/surface/SurfaceLattice.h
         src/surface/SurfaceLattice.cpp

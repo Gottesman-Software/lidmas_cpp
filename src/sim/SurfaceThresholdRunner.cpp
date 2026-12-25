@@ -28,6 +28,7 @@
 #include "core/RegisterPlugins.h"
 #include "cv/gaussian_noise.hpp"
 #include "gkp/gkp_digitizer.hpp"
+#include "gkp/gkp_flip_probability.hpp"
 #include "gpu/SurfaceGpuSampler.h"
 #include "hybrid/hybrid_engine.hpp"
 #include "qec/LogicalOperators.h"
@@ -2138,6 +2139,12 @@ int SurfaceThresholdRunner::run(const SurfaceThresholdConfig& cfg, const PluginR
             const double p = sigma_mode ? 0.0 : sweep;
             const int p_key = static_cast<int>(std::llround(sweep * 1e6));
             dec_cfg.p = p;
+            if (cfg.mode == NoiseMode::GKP) {
+                // Decoders that use a channel prior (BP) need the matched flip
+                // probability; p is 0 in sigma sweeps.
+                dec_cfg.p = gkpEffectiveFlipProbability(
+                    sigma, cfg.gkp_gate_error, cfg.gkp_idle_error, cfg.gkp_loss_prob, cfg.gkp_loss_map);
+            }
             const double llr_p_data = sigma_mode ? 0.0 : ((cfg.llr_p_data >= 0.0) ? cfg.llr_p_data : p);
             const double llr_p_meas = sigma_mode ? 0.0 : ((cfg.llr_p_meas >= 0.0) ? cfg.llr_p_meas : p);
             const double llr_p_idle = sigma_mode ? 0.0 : ((cfg.llr_p_idle >= 0.0) ? cfg.llr_p_idle : p);
