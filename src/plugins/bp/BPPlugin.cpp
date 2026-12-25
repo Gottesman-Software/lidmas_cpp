@@ -78,5 +78,8 @@ SurfaceCorrection BPPlugin::decode(const SurfaceSyndrome& syn, const SurfaceCode
 
     const double p_error = cfg_.p;
     const auto decoded = cached_decoder_->decode(code, full, p_error, p_error);
-    return bitmaskToCorrection(decoded.cx);
+    // A call with only an X-check syndrome asks for the Z correction (the GKP
+    // path decodes the two sectors in separate calls).
+    const bool z_sector = !syn.sx.empty() && syn.sz.empty();
+    return bitmaskToCorrection(z_sector ? decoded.cz : decoded.cx);
 }

@@ -13,6 +13,7 @@
 #include "core/RegisterPlugins.h"
 #include "cv/gaussian_noise.hpp"
 #include "gkp/gkp_digitizer.hpp"
+#include "gkp/gkp_flip_probability.hpp"
 #include "qec/LogicalOperators.h"
 #include "surface/ISurfaceDecoderPlugin.h"
 #include "surface/SurfaceCode.h"
@@ -205,6 +206,11 @@ std::vector<SurfaceStubPointStats> run_surface_sweep(const SurfaceSweepConfig& c
         const double sigma = sigma_mode ? sweep : 0.0;
 
         dec_cfg.p = p;
+        if (cfg.mode == SurfaceNoiseMode::GKP) {
+            // Matched prior for decoders that use one (BP); p is 0 in sigma sweeps.
+            dec_cfg.p = gkpEffectiveFlipProbability(sigma, cfg.gkp_gate_error, cfg.gkp_idle_error,
+                                                    cfg.gkp_loss_prob, cfg.gkp_loss_map);
+        }
         dec_cfg.double_params["llr_p_data"] = (cfg.llr_p_data >= 0.0) ? cfg.llr_p_data : p;
         dec_cfg.double_params["llr_p_meas"] = (cfg.llr_p_meas >= 0.0) ? cfg.llr_p_meas : p;
         dec_cfg.double_params["llr_p_idle"] = (cfg.llr_p_idle >= 0.0) ? cfg.llr_p_idle : p;
