@@ -171,6 +171,7 @@ Hardware Integration examples and commands are documented [here](https://gottesm
 
 Bug reports, feature requests, and pull requests are welcome.
 
+- New here? Start with the 10-minute [first exercise](docs/first-exercise.md)
 - Contribution guide: [CONTRIBUTING.md](CONTRIBUTING.md)
 - Code of conduct: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 - Security policy: [SECURITY.md](SECURITY.md)

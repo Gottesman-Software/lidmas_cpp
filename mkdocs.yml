@@ -37,6 +37,7 @@ nav:
       - Results, Risks, and Limits: technical/results-risks-limits.md
       - Appendices: technical/appendices.md
   - User Guides:
+      - First Exercise: first-exercise.md
       - Getting Started: getting-started.md
       - Developer Guide: developer-guide.md
       - CLI Reference: cli-reference.md
