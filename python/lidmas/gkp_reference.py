@@ -356,7 +356,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--seed", type=int, default=20261206)
     ap.add_argument("--workers", type=int, default=1,
                     help="processes over points; results do not depend on this (per-point seeds)")
-    ap.add_argument("--out", required=True, help="CSV output; a .json manifest is written alongside")
+    ap.add_argument("--out", required=True,
+                    help="CSV output with a .json manifest alongside. Missing directories are created.")
     args = ap.parse_args(argv)
 
     ds = [int(t) for t in args.d.split(",")]
@@ -375,6 +376,11 @@ def main(argv: list[str] | None = None) -> int:
         sig_meas = [0.0] * len(sigmas)
 
     out = Path(args.out)
+    try:
+        out.parent.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        ap.error(f"--out: cannot create output directory: {exc}")
+
     rows = []
     t0 = time.time()
     jobs = [(d, sigma, sm, args.seed + 1000003 * di + 7919 * si)
