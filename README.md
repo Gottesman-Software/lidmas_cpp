@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/lidmas-logo.png" alt="LiDMaS+ logo" width="760" />
+  <img src="docs/images/lidmas-logo-animated.svg" alt="LiDMaS+ logo" width="640" />
 </p>
 
 <p align="center">
