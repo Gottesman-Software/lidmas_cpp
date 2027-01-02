@@ -47,6 +47,12 @@ Please include:
 
 Keep PRs scoped. Avoid unrelated refactors in the same change.
 
+## Contributor license agreement
+
+Before we merge your first contribution, we ask you to sign our [contributor license agreement](https://gist.github.com/DennisWayo/19e14c3d93b8b6aa661bece373b53c98). You keep your copyright. A comment on your pull request links to the page where you read and sign it with your GitHub account.
+
+One signature covers both LiDMaS+ and SchroSIM. You sign again only if the text changes.
+
 ## Coding Guidance
 
 - Follow existing patterns and naming in nearby code.
