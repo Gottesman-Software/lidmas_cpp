@@ -1,5 +1,7 @@
 """Correctness tests for the surface-GKP reference simulator."""
+import csv
 import itertools
+import json
 import math
 
 import numpy as np
@@ -9,6 +11,7 @@ from lidmas.gkp_reference import (
     PlanarSurfaceCode,
     code_dimension,
     gkp_flip_probability,
+    main,
     run_point,
     sample_gkp,
     sigma_from_db,
@@ -139,3 +142,28 @@ def test_phenomenological_noiseless_and_monotone():
     lo = run_point_phenomenological(5, 0.01, 0.01, 4000, seed=2)
     hi = run_point_phenomenological(5, 0.05, 0.05, 4000, seed=2)
     assert lo[0].failures + lo[1].failures < hi[0].failures + hi[1].failures
+
+
+def test_main_creates_missing_output_directories(tmp_path):
+    out = tmp_path / "results" / "nested" / "test.csv"
+    assert main(["--d=3", "--sigma=0.5", "--shots=10", f"--out={out}"]) == 0
+    with out.open(newline="") as f:
+        rows = list(csv.DictReader(f))
+    assert len(rows) == 1 and rows[0]["shots"] == "10"
+    assert json.loads(out.with_suffix(".json").read_text())["csv"] == out.name
+
+
+def test_main_rejects_invalid_output_directory_before_simulating(tmp_path, monkeypatch, capsys):
+    parent = tmp_path / "not-a-directory"
+    parent.write_text("existing file")
+
+    def unexpected_job(task):
+        pytest.fail("simulation started before checking the output directory")
+
+    monkeypatch.setattr("lidmas.gkp_reference._run_job", unexpected_job)
+    with pytest.raises(SystemExit) as exc:
+        main(["--d=3", "--sigma=0.5", "--shots=10", f"--out={parent / 'test.csv'}"])
+    assert exc.value.code == 2
+    error = capsys.readouterr().err
+    assert "--out" in error and parent.name in error
+    assert parent.read_text() == "existing file"
